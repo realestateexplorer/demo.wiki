@@ -608,3 +608,69 @@ public class WordReverser
 
 This combination of `Split`, `Reverse`, and `Join` provides a concise, readable, and efficient solution to the problem in C#.
 ***
+Given a string s, find a way to reverse the order of the words in the given string.
+
+Note: string may contain leading or trailing dots(.) or multiple trailing dots(.) between two words. The returned string should only have a single dot(.) separating the words.
+
+Examples:
+
+Input: s = "i.like.this.program.very.much" 
+Output: much.very.program.this.like.i
+Explanation: The words in the input string are reversed while maintaining the dots as separators, resulting in "much.very.program.this.like.i".
+
+Input: s = ”..geeks..for.geeks.” 
+Output: geeks.for.geeks
+
+Input: s = "...home......"
+Output: home
+***
+using System;
+using System.Collections.Generic;
+
+class GfG {
+
+    static string reverseWords(string s) {
+        Stack<string> stack = new Stack<string>();
+        string word = "";
+
+        // Iterate through the string
+        for (int i = 0; i < s.Length; i++) {
+
+            // If not a dot, build 
+            // the current word
+            if (s[i] != '.') {
+                word += s[i];
+            }
+
+            // If we see a dot, push 
+            // the word into the stack
+            else if (word.Length > 0) {
+                stack.Push(word);
+                word = "";
+            }
+        }
+
+        // Last word remaining, 
+        // push it to stack
+        if (word.Length > 0) {
+            stack.Push(word);
+        }
+
+        // Rebuild the string from the stack
+        string result = "";
+        while (stack.Count > 0) {
+            result += stack.Pop();
+            if (stack.Count > 0) {
+                result += ".";
+            }
+        }
+
+        return result;
+    }
+
+    static void Main() {
+        string s = "..geeks..for.geeks.";
+        Console.WriteLine(reverseWords(s));
+    }
+}
+***
