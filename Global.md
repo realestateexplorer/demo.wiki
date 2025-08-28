@@ -261,3 +261,140 @@ Now we have a `count(x)` function that tells us how many valid numbers exist up 
 
 This approach is extremely fast, with a time complexity of `O(log(N * max(a, b)))`, making it suitable for very large inputs.
 ***
+writhe c# code for brute-force solution
+***
+Of course. Here is the C# code for the brute-force solution.
+
+This approach is much simpler to understand but is significantly less efficient than the binary search method, especially for large inputs.
+
+### C# Code (Brute-Force Solution)
+
+```csharp
+using System;
+
+public class NthNumberBruteForce
+{
+    /// <summary>
+    /// Finds the Nth number divisible by either a or b using a simple iterative approach.
+    /// This method is straightforward but can be very slow for large 'n'.
+    /// </summary>
+    /// <param name="a">The first divisor.</param>
+    /// <param name="b">The second divisor.</param>
+    /// <param name="n">The position (N) of the number to find.</param>
+    /// <returns>The Nth number divisible by a or b.</returns>
+    public static long FindNthNumber(long a, long b, long n)
+    {
+        long count = 0;         // Counter for numbers found so far
+        long currentNumber = 0; // The number we are currently checking
+
+        // Loop indefinitely until we find the Nth number
+        while (count < n)
+        {
+            // Move to the next number to check
+            currentNumber++;
+
+            // Check if the current number is divisible by 'a' or 'b'
+            if (currentNumber % a == 0 || currentNumber % b == 0)
+            {
+                // If it is, we've found one more number in our sequence
+                count++;
+            }
+        }
+        
+        // When the loop terminates, 'currentNumber' holds the Nth number
+        return currentNumber;
+    }
+
+    public static void Main(string[] args)
+    {
+        Console.WriteLine("--- Brute-Force Solution ---");
+        Console.WriteLine("This method is simple but can be very slow for large inputs.");
+        Console.WriteLine("Enter three numbers (a, b, n) separated by spaces:");
+        string input = Console.ReadLine();
+        
+        try
+        {
+            string[] parts = input.Split(' ');
+            if (parts.Length != 3)
+            {
+                throw new FormatException("Please enter exactly three numbers.");
+            }
+
+            long a = long.Parse(parts[0]);
+            long b = long.Parse(parts[1]);
+            long n = long.Parse(parts[2]);
+
+            if (a <= 0 || b <= 0 || n <= 0)
+            {
+                 Console.WriteLine("Error: All inputs must be positive numbers.");
+                 return;
+            }
+
+            long result = FindNthNumber(a, b, n);
+            Console.WriteLine($"\nInput: {a} {b} {n}");
+            Console.WriteLine($"Output: {result}");
+
+            // Example test case from the prompt
+            Console.WriteLine("\n--- Running Example Test Case ---");
+            long exampleA = 2, exampleB = 3, exampleN = 10;
+            long exampleResult = FindNthNumber(exampleA, exampleB, exampleN);
+            Console.WriteLine($"Input: {exampleA} {exampleB} {exampleN}");
+            Console.WriteLine($"Output: {exampleResult}"); // Should be 15
+        }
+        catch (FormatException)
+        {
+            Console.WriteLine("Invalid input. Please enter valid integers separated by spaces.");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"An error occurred: {ex.Message}");
+        }
+    }
+}
+```
+
+### Explanation of the Logic
+
+The brute-force approach directly simulates the process of finding the numbers.
+
+1.  **Initialize Counters**:
+    *   `count`: This variable keeps track of how many numbers divisible by `a` or `b` we have found. It starts at `0`.
+    *   `currentNumber`: This is the number we are currently testing. It starts at `0` and will be incremented in a loop.
+
+2.  **Iterate and Check**:
+    *   We start a `while` loop that continues as long as we haven't found `n` numbers yet (`count < n`).
+    *   Inside the loop, we first increment `currentNumber` to check the next integer (1, 2, 3, 4, ...).
+    *   We use the modulo operator (`%`) to check for divisibility. The condition `currentNumber % a == 0 || currentNumber % b == 0` is true if `currentNumber` is a multiple of `a` or `b` (or both).
+
+3.  **Count and Terminate**:
+    *   If the condition is true, it means we have found another number that belongs in our sequence, so we increment `count`.
+    *   The loop continues this process—incrementing `currentNumber` and checking it—until `count` finally reaches `n`.
+    *   Once `count` is equal to `n`, the `while` loop's condition becomes false, and the loop terminates. The value that `currentNumber` holds at that moment is our answer.
+
+### Example Walkthrough (`a=2, b=3, n=10`)
+
+| `currentNumber` | Divisible by 2 or 3? | `count` |
+| :-------------- | :------------------- | :------ |
+| 1               | No                   | 0       |
+| 2               | Yes (by 2)           | 1       |
+| 3               | Yes (by 3)           | 2       |
+| 4               | Yes (by 2)           | 3       |
+| 5               | No                   | 3       |
+| 6               | Yes (by 2 and 3)     | 4       |
+| 7               | No                   | 4       |
+| 8               | Yes (by 2)           | 5       |
+| 9               | Yes (by 3)           | 6       |
+| 10              | Yes (by 2)           | 7       |
+| 11              | No                   | 7       |
+| 12              | Yes (by 2 and 3)     | 8       |
+| 13              | No                   | 8       |
+| 14              | Yes (by 2)           | 9       |
+| 15              | Yes (by 3)           | **10**  |
+
+The loop stops because `count` has reached `10`. The value of `currentNumber` is **15**, which is the correct output.
+
+### Limitations
+
+*   **Performance**: The time complexity of this solution is roughly proportional to the final answer. If the Nth number is very large, this loop will have to run many times. For `n = 1,000,000,000`, this method is not feasible and would take far too long to complete.
+*   **Use Case**: This solution is perfect for learning and for situations where `n` is guaranteed to be small. For competitive programming or performance-critical applications, the mathematical/binary search approach is strongly preferred.
+***
