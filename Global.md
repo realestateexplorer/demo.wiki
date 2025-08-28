@@ -507,3 +507,104 @@ YES
 
 This approach is both simple to write and highly performant, making it the standard solution for this type of "check for previous occurrence" problem.
 ***
+writhe c# code for the following challenge - Given a string, write full code of reversing that string word by word
+***
+Of course! This is a very common programming interview question. The most straightforward way to solve it in C# is by using built-in methods to split the string into words, reverse the resulting collection, and then join them back together.
+
+Here is the full, runnable C# code, including a robust function and a `Main` method to demonstrate its use.
+
+### C# Code Solution
+
+This solution is clean, efficient, and handles common edge cases like multiple spaces between words and leading/trailing spaces.
+
+```csharp
+using System;
+using System.Linq; // Often useful, though not strictly required for the Array.Reverse method
+
+public class WordReverser
+{
+    /// <summary>
+    /// Reverses the order of words in a given string.
+    /// Handles multiple spaces between words and leading/trailing spaces.
+    /// </summary>
+    /// <param name="inputString">The string to be reversed word by word.</param>
+    /// <returns>A new string with the words in reverse order.</returns>
+    public static string ReverseWords(string inputString)
+    {
+        // 1. Handle null or empty input string as an edge case.
+        if (string.IsNullOrWhiteSpace(inputString))
+        {
+            return ""; // Or return inputString, depending on desired behavior.
+        }
+
+        // 2. Split the string into an array of words.
+        //    - The separator is the space character ' '.
+        //    - StringSplitOptions.RemoveEmptyEntries is crucial. It handles cases
+        //      with multiple spaces between words (e.g., "Hello   World") and
+        //      prevents empty strings from appearing in our array.
+        string[] words = inputString.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+        // 3. Reverse the array of words in-place.
+        //    The Array.Reverse() method modifies the 'words' array directly.
+        Array.Reverse(words);
+
+        // 4. Join the reversed array of words back into a single string.
+        //    Use a single space " " as the separator between the words.
+        return string.Join(" ", words);
+    }
+
+    /// <summary>
+    /// The main entry point for the application to demonstrate the ReverseWords function.
+    /// </summary>
+    public static void Main(string[] args)
+    {
+        Console.WriteLine("Enter a string to reverse word by word:");
+        string originalString = Console.ReadLine();
+
+        // Call our function to get the reversed string
+        string reversedString = ReverseWords(originalString);
+
+        // Display the results
+        Console.WriteLine("\nOriginal string: \"" + originalString + "\"");
+        Console.WriteLine("Reversed string: \"" + reversedString + "\"");
+        
+        // --- Demonstrate with more test cases ---
+        Console.WriteLine("\n--- Additional Test Cases ---");
+
+        // Test Case 1: Standard sentence
+        string test1 = "C# is a powerful language";
+        Console.WriteLine($"\nOriginal:  \"{test1}\"");
+        Console.WriteLine($"Reversed:  \"{ReverseWords(test1)}\""); // Expected: "language powerful a is C#"
+
+        // Test Case 2: Extra spaces between words and at the ends
+        string test2 = "  leading and   trailing spaces  ";
+        Console.WriteLine($"\nOriginal:  \"{test2}\"");
+        Console.WriteLine($"Reversed:  \"{ReverseWords(test2)}\""); // Expected: "spaces trailing and leading"
+
+        // Test Case 3: A single word
+        string test3 = "Hello";
+        Console.WriteLine($"\nOriginal:  \"{test3}\"");
+        Console.WriteLine($"Reversed:  \"{ReverseWords(test3)}\""); // Expected: "Hello"
+        
+        // Test Case 4: An empty string
+        string test4 = "";
+        Console.WriteLine($"\nOriginal:  \"{test4}\"");
+        Console.WriteLine($"Reversed:  \"{ReverseWords(test4)}\""); // Expected: ""
+    }
+}
+```
+
+### Explanation of the Key Steps
+
+1.  **Handle Edge Cases (`string.IsNullOrWhiteSpace`)**: It's good practice to first check if the input string is `null`, empty, or just contains whitespace. If so, we can return an empty string immediately to avoid errors.
+
+2.  **Split (`string.Split`)**: This is the most important step. We break the input string into an array of smaller strings (the words).
+    *   `new[] { ' ' }`: We specify that the space character is our delimiter.
+    *   `StringSplitOptions.RemoveEmptyEntries`: This option is a lifesaver. If the input is `"Hello   World"`, a simple split would produce `["Hello", "", "", "World"]`. This option cleans that up, giving us just `["Hello", "World"]`. It also helps with leading and trailing spaces.
+
+3.  **Reverse (`Array.Reverse`)**: This is a static method from the `Array` class that efficiently reverses the elements of the array. It modifies the array directly (this is called an "in-place" operation). After this call, our `words` array, which was `["C#", "is", "powerful"]`, becomes `["powerful", "is", "C#"]`.
+
+4.  **Join (`string.Join`)**: This is the reverse of `Split`. It takes a separator (in our case, a single space `" "`) and a collection of strings and concatenates them into one new string with the separator placed between each element.
+
+This combination of `Split`, `Reverse`, and `Join` provides a concise, readable, and efficient solution to the problem in C#.
+***
