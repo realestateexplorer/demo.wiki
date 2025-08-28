@@ -398,3 +398,112 @@ The loop stops because `count` has reached `10`. The value of `currentNumber` is
 *   **Performance**: The time complexity of this solution is roughly proportional to the final answer. If the Nth number is very large, this loop will have to run many times. For `n = 1,000,000,000`, this method is not feasible and would take far too long to complete.
 *   **Use Case**: This solution is perfect for learning and for situations where `n` is guaranteed to be small. For competitive programming or performance-critical applications, the mathematical/binary search approach is strongly preferred.
 ***
+writhe c# code for the following challenge - Given n, which is the number of strings taken as input. For each input use have to print "YES" or "NO" whether the current string is already present or not.
+
+Input:
+5
+Geeks
+Hello
+Great
+Geeks
+Hello
+Output:
+
+No
+No
+No
+Yes
+Yes
+***
+Of course! This is a great problem to demonstrate the utility of a `HashSet` in C#. A `HashSet` is a data structure designed to store a collection of unique items and provide extremely fast lookups (checking for presence).
+
+Here is the C# code for the challenge, followed by an explanation of how it works.
+
+### C# Code Solution
+
+This code efficiently solves the problem using a `HashSet`.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public class StringPresenceChecker
+{
+    public static void Main(string[] args)
+    {
+        // 1. Read the total number of strings (n) from the first line of input.
+        // We assume the input will be a valid integer for this challenge.
+        int n = int.Parse(Console.ReadLine());
+
+        // 2. Initialize a HashSet to store the strings we have already seen.
+        // A HashSet is perfect here because it only stores unique elements and provides
+        // very fast (average O(1) time) lookups and additions.
+        var seenStrings = new HashSet<string>();
+
+        // 3. Loop 'n' times to process each incoming string.
+        for (int i = 0; i < n; i++)
+        {
+            // Read the current string from the console.
+            string currentString = Console.ReadLine();
+
+            // 4. The core logic: Attempt to add the string to the HashSet.
+            // The Add() method returns a boolean:
+            // - 'true' if the item was successfully added (because it was not already present).
+            // - 'false' if the item was *not* added (because it was already in the set).
+            if (seenStrings.Add(currentString))
+            {
+                // If Add() returns true, this is the first time we've seen this string.
+                Console.WriteLine("NO");
+            }
+            else
+            {
+                // If Add() returns false, the string was already in the set.
+                Console.WriteLine("YES");
+            }
+        }
+    }
+}
+```
+
+### How to Run the Code
+
+1.  Copy the code into a C# file (e.g., `Program.cs`).
+2.  Compile and run it from your terminal or an IDE.
+3.  The program will wait for input. Paste or type the entire input block, including the first number.
+
+**Example Interaction:**
+
+You would paste the following into the console:
+```
+5
+Geeks
+Hello
+Great
+Geeks
+Hello
+```
+
+The program will immediately process this and produce the required output:
+```
+NO
+NO
+NO
+YES
+YES
+```
+
+### Explanation
+
+1.  **Reading Input**: The code first reads the integer `n` which tells it how many strings to expect.
+
+2.  **Choosing the Right Data Structure**: The key to solving this problem efficiently is to have a fast way to remember which strings have appeared before.
+    *   A simple `List<string>` would be too slow. For each new string, you would have to scan the entire list (`List.Contains()`) to see if it's a duplicate. This would lead to a time complexity close to O(n²), which is inefficient for a large number of strings.
+    *   A **`HashSet<string>`** is the ideal choice. It is a collection that stores only unique values. Internally, it uses a hash table, which allows it to perform `Add` and `Contains` operations in an average of **O(1)** or constant time. This means that no matter how many strings you've already seen, checking for the next one takes roughly the same, very short, amount of time.
+
+3.  **The Core Logic**: The elegance of this solution lies in the behavior of the `HashSet.Add()` method.
+    *   `seenStrings.Add(currentString)` tries to put the `currentString` into our set.
+    *   If the string is new, it gets added, and the method returns `true`. Our `if` condition catches this, and we print "NO".
+    *   If the string is a duplicate, the set does not change (as it only stores unique items), and the method returns `false`. Our `else` block catches this, and we print "YES".
+
+This approach is both simple to write and highly performant, making it the standard solution for this type of "check for previous occurrence" problem.
+***
