@@ -402,3 +402,128 @@ sequenceDiagram
 
 3.  **No Direct DB Calls:** The `PostAggregate` does not talk to the `Identity Service` or its database. It relies solely on the information passed to it (the `ClaimsPrincipal` from the JWT), decoupling it from the rest of the system.
 ***
+provide diagrams in mermaid 11.10.1 format for the above preferably in microservices implementation
+***
+Of course. Here are the three diagrams from the previous explanation, rendered in Mermaid syntax. You can copy and paste this code into any Mermaid-compatible editor (like the one in Visual Studio Code, GitHub, or the official [Mermaid Live Editor](https://mermaid.live)).
+
+### Diagram 1: System Architecture View
+
+This diagram shows the high-level layout of the microservices, illustrating how the `Identity & Access` context is a separate, dedicated service, while the core business logic resides in other services like `Publishing` and `Sales`.
+
+```mermaid
+%% System Architecture Diagram for DDD with Microservices
+graph TD
+    subgraph "Client Tier"
+        User[<fa:fa-user> User] --> Browser[<fa:fa-window-maximize> Web/Mobile App]
+    end
+
+    Browser -->|1. All API Requests| GW[<fa:fa-server> API Gateway]
+
+    subgraph " "
+        subgraph Bounded Context: Identity & Access (Generic Subdomain)
+            style IdentityService fill:#f9f,stroke:#333,stroke-width:2px
+            GW -->|2. Authentication Requests<br>(e.g., /auth/login)| IdentityService[<fa:fa-id-card> Identity Service]
+            IdentityService -->|Manages Users, Roles| IdentityDB[(<fa:fa-database> Identity DB)]
+        end
+
+        subgraph Bounded Context: Publishing (Core Domain)
+            style PublishingService fill:#ccf,stroke:#333,stroke-width:2px
+            GW -->|3. Business Requests<br>(e.g., /posts)| PublishingService[<fa:fa-newspaper> Publishing Service]
+            PublishingService -->|Manages Posts| PublishingDB[(<fa:fa-database> Publishing DB)]
+        end
+
+        subgraph Bounded Context: Sales (Core Domain)
+            style SalesService fill:#ccf,stroke:#333,stroke-width:2px
+            GW -->|4. Business Requests<br>(e.g., /orders)| SalesService[<fa:fa-shopping-cart> Sales Service]
+            SalesService -->|Manages Orders| SalesDB[(<fa:fa-database> Sales DB)]
+        end
+    end
+```
+
+**Key Takeaways from this Diagram:**
+*   **Bounded Contexts as Services:** Each Bounded Context is a deployable microservice with its own database.
+*   **Centralized Identity:** The `Identity Service` is the single authority for authentication.
+*   **Decoupled Domains:** The `Publishing Service` knows nothing about the implementation details of the `Sales Service` or `Identity Service`.
+
+---
+
+### Diagram 2: Sequence Diagram - Authentication Flow
+
+This sequence diagram details the process of a user logging in. The `Identity Service` is solely responsible for validating credentials and issuing a JWT, which acts as a portable identity card for the user.
+
+```mermaid
+%% Authentication Flow Sequence Diagram
+sequenceDiagram
+    actor User
+    participant ClientApp as "Client App"
+    participant APIGateway as "API Gateway"
+    participant IdentityService as "Identity Service"
+
+    User->>+ClientApp: Enters credentials (email/password)
+    ClientApp->>+APIGateway: POST /auth/login (with credentials)
+    APIGateway->>+IdentityService: Forward POST /auth/login
+    
+    IdentityService->>IdentityService: 1. Validate credentials against its DB
+    IdentityService->>IdentityService: 2. Generate JWT (with UserID, roles, claims)
+    
+    IdentityService-->>-APIGateway: 200 OK (JWT in response body)
+    APIGateway-->>-ClientApp: 200 OK (JWT in response body)
+    ClientApp->>-User: Login successful!
+    
+    Note over ClientApp: Client stores JWT securely <br> for subsequent API calls.
+```
+
+**Key Takeaways from this Flow:**
+*   **Statelessness:** The JWT allows subsequent requests to be authenticated without the server needing to store session state.
+*   **Single Responsibility:** The core domain services are not involved in the login process at all.
+
+---
+
+### Diagram 3: Sequence Diagram - Authorized Business Request
+
+This is the most critical diagram for understanding IAM in DDD. It shows how the identity (from the JWT) is used to enforce a business rule *inside* the domain model, protecting the aggregate's invariants.
+
+```mermaid
+%% Authorized Business Request Flow
+sequenceDiagram
+    participant ClientApp as "Client App"
+    participant APIGateway as "API Gateway"
+    
+    box rgb(204, 204, 255) Publishing Service
+        participant PostsController as "API Controller"
+        participant PostAppService as "Application Service"
+        participant PostAggregate as "Post Aggregate"
+        participant PostRepository as "Repository"
+    end
+
+    ClientApp->>+APIGateway: POST /posts/{id}/publish <br> Authorization: Bearer <JWT>
+    
+    APIGateway->>APIGateway: 1. Validate JWT signature & expiry. <br> (If invalid, reject with 401).
+    
+    APIGateway->>+PostsController: Forward Request <br> (ASP.NET Core middleware populates HttpContext.User from JWT)
+    
+    PostsController->>+PostAppService: PublishPostAsync(postId)
+    
+    Note over PostAppService: Gets current user's ClaimsPrincipal <br> from HttpContext (via abstraction).
+    
+    PostAppService->>+PostRepository: GetByIdAsync(postId)
+    PostRepository-->>-PostAppService: Return Post object (Aggregate)
+    
+    PostAppService->>+PostAggregate: post.Publish(currentUserPrincipal)
+    
+    Note right of PostAggregate: **Domain Logic Executes Here!** <br> if (!currentUserPrincipal.IsInRole("Editor")) { <br>   throw new DomainException("Unauthorized"); <br> } <br> // Other business rules are also checked... <br> this.Status = PostStatus.Published;
+    
+    PostAggregate-->>-PostAppService: (State is updated in memory)
+    
+    PostAppService->>+PostRepository: SaveChangesAsync(post)
+    PostRepository-->>-PostAppService: (Changes persisted to DB)
+    
+    PostAppService-->>-PostsController: Success
+    PostsController-->>-APIGateway: 200 OK
+    APIGateway-->>-ClientApp: 200 OK
+```
+**Key Takeaways from this Flow:**
+*   **Layered Authorization:** The API Gateway and ASP.NET Core middleware handle the *technical* aspect of token validation.
+*   **Domain-Driven Authorization:** The `PostAggregate` itself handles the *business* authorization rule. This ensures the domain is always consistent and protected, regardless of how it's called.
+*   **Explicit Dependency:** The identity (`currentUserPrincipal`) is explicitly passed into the domain method, making the logic clear, testable, and free of hidden dependencies on static context objects.
+***
