@@ -271,6 +271,10 @@ Let's break this down into three diagrams:
 This diagram shows how our Bounded Contexts are realized as separate, independent services.
 
 ```mermaid
+  info
+```
+
+```mermaid
 graph TD
     subgraph "Client"
         User[<fa:fa-user> User] --> Browser[<fa:fa-window-maximize> Web/Mobile App]
