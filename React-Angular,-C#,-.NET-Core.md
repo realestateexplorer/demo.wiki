@@ -807,3 +807,173 @@ This state (the token count for each client) is typically stored in a fast in-me
 
 **What to look for:** The candidate should be able to explain the "why" (prevent abuse, ensure fairness). For implementation, mentioning the use of a key-value store like Redis and the `429` status code shows practical knowledge. Describing a specific algorithm like Token Bucket is a sign of a senior-level understanding.
 ***
+create interview questions and answers on agile environment (Scrum, Kanban, etc.)
+***
+Of course. Here is a comprehensive set of interview questions and answers on Agile methodologies, including Scrum and Kanban. The questions are categorized to suit different roles and experience levels, from foundational concepts to advanced situational problems.
+
+---
+
+### Beginner / Foundational Concepts
+
+These questions are for junior roles or to establish a baseline understanding of Agile principles.
+
+#### 1. Question: What is Agile, and how does it differ from a traditional model like Waterfall?
+
+**Answer:**
+**Agile** is an iterative and incremental approach to project management and software development. Instead of a single, long development cycle with one big delivery at the end, Agile breaks the project into small, manageable increments or "sprints."
+
+The key differences from **Waterfall** are:
+| Feature | Agile | Waterfall |
+| :--- | :--- | :--- |
+| **Process** | Iterative and Incremental | Linear and Sequential |
+| **Requirements** | Evolve and can change throughout the project. | Defined upfront and are rigid. |
+| **Delivery** | Frequent, small deliveries of working software. | A single delivery at the end of the project. |
+| **Feedback** | Continuous feedback from customers and stakeholders. | Feedback is gathered late, after delivery. |
+| **Planning** | Adaptive planning; plans are updated frequently. | Detailed upfront planning. |
+| **Risk** | Risk is mitigated early and often due to short cycles. | High risk, as testing happens late in the process. |
+
+In short, Agile embraces change and focuses on delivering value quickly, while Waterfall works best when requirements are fixed and well-understood from the start.
+
+**What to look for:** The candidate should clearly articulate the iterative nature of Agile and contrast it with the linear nature of Waterfall. Key concepts to listen for are "embracing change," "customer feedback," and "frequent delivery."
+
+---
+
+#### 2. Question: What are the four core values of the Agile Manifesto?
+
+**Answer:**
+The Agile Manifesto prioritizes four core values:
+
+1.  **Individuals and interactions** over processes and tools.
+2.  **Working software** over comprehensive documentation.
+3.  **Customer collaboration** over contract negotiation.
+4.  **Responding to change** over following a plan.
+
+This doesn't mean the items on the right have no value; it just means the items on the left are valued *more*.
+
+**What to look for:** A candidate should be able to recall most, if not all, of these values. A great answer will also include the final sentence explaining that the items on the right still have value.
+
+---
+
+### Intermediate / Scrum Framework
+
+These questions focus on the most popular Agile framework, Scrum.
+
+#### 3. Question: Can you describe the three roles in a Scrum team and their primary responsibilities?
+
+**Answer:**
+The three roles in a Scrum team are the Product Owner, the Scrum Master, and the Development Team.
+
+1.  **Product Owner (PO):**
+    *   **Responsibility:** The PO is responsible for **maximizing the value** of the product resulting from the work of the Development Team.
+    *   **What they do:** They are the sole person responsible for managing the **Product Backlog**. This includes creating, prioritizing, and clearly communicating backlog items. They represent the stakeholders and are the voice of the customer.
+
+2.  **Scrum Master (SM):**
+    *   **Responsibility:** The SM is a **servant-leader** for the Scrum Team, responsible for promoting and supporting Scrum.
+    *   **What they do:** They help everyone understand Scrum theory, practices, rules, and values. They remove impediments to the team's progress, facilitate Scrum events, and coach the team in self-organization. They are *not* a project manager or the team's boss.
+
+3.  **The Development Team:**
+    *   **Responsibility:** A self-organizing, cross-functional team of professionals who do the hands-on work of delivering a potentially releasable Increment of "Done" product at the end of each Sprint.
+    *   **What they do:** They have autonomy over how they turn Product Backlog items into a working Increment. They create the Sprint Backlog and are collectively responsible for the quality and completion of the work.
+
+**What to look for:** A clear distinction between the roles. The candidate must understand that the PO is focused on the "what" (value), the Dev Team on the "how" (delivery), and the Scrum Master on the "process" (facilitation).
+
+---
+
+#### 4. Question: What are the main events (ceremonies) in a Scrum sprint?
+
+**Answer:**
+A sprint contains four main events:
+
+1.  **Sprint Planning:** Happens at the beginning of the sprint. The team collaborates to define a **Sprint Goal** and select the work (Product Backlog Items) they believe they can complete in the upcoming sprint.
+2.  **Daily Scrum (or Stand-up):** A short, 15-minute daily meeting for the Development Team to synchronize activities and create a plan for the next 24 hours. The focus is on progress toward the Sprint Goal and identifying any impediments.
+3.  **Sprint Review:** Held at the end of the sprint. The team demonstrates the work they have "Done" to stakeholders. The goal is to get feedback on the Increment and adapt the Product Backlog if needed. It's a review of the *product*.
+4.  **Sprint Retrospective:** Also held at the end of the sprint, after the Sprint Review. This is an opportunity for the Scrum Team to inspect itself and create a plan for improvements to be enacted during the next sprint. It's a review of the *process*.
+
+**What to look for:** The candidate should name all four events and be able to clearly explain the purpose of each, especially the crucial difference between the Sprint Review (what was built) and the Sprint Retrospective (how we built it).
+
+---
+
+#### 5. Question: What are story points, and why do teams use them instead of estimating in hours?
+
+**Answer:**
+**Story points** are a unit of measure used to express a relative estimate of the overall effort required to fully implement a product backlog item. "Effort" is a combination of three factors: complexity, risk/uncertainty, and the amount of work involved.
+
+Teams use them instead of hours because:
+*   **They are relative:** It's easier and faster for humans to compare items than to give absolute estimates. We are better at saying "This is about twice as big as that" than "This will take exactly 16 hours."
+*   **They decouple estimation from time:** An estimate in hours can be perceived as a commitment and can be affected by interruptions, meetings, etc. A story point value remains constant regardless of who does the work or how many interruptions they have.
+*   **They foster team collaboration:** Story points encourage the team to discuss the work and arrive at a shared understanding of what's required, leading to a more accurate team-based estimate.
+*   **They account for more than just coding:** An estimate in hours often just focuses on development time. Story points account for all the effort required—design, coding, testing, documentation, etc.
+
+**What to look for:** The key concept is "relative effort." A strong candidate will explain that story points represent complexity and uncertainty, not just time, and will be able to articulate the benefits of this abstraction.
+
+---
+
+### Intermediate / Kanban Framework
+
+These questions explore Kanban, another popular Agile methodology.
+
+#### 6. Question: What are the key differences between Scrum and Kanban?
+
+**Answer:**
+While both are Agile and focus on visualizing work and delivering value, they have key differences:
+
+| Aspect | Scrum | Kanban |
+| :--- | :--- | :--- |
+| **Cadence** | Uses fixed-length iterations called **Sprints**. | Based on a **continuous flow**. There are no sprints. |
+| **Roles** | Has three prescribed roles: Product Owner, Scrum Master, Dev Team. | Does not prescribe any specific roles. |
+| **Key Metrics** | **Velocity** (story points per sprint). | **Lead Time** and **Cycle Time**. |
+| **Release** | Typically at the end of a sprint. | Can be released at any time when ready (continuous delivery). |
+| **Changes** | The Sprint Backlog is ideally kept stable during a sprint. | Changes can be made at any time as long as they don't disrupt the flow. |
+| **Primary Goal** | Meet a Sprint Goal through iterative delivery. | Improve the flow of work through the system. |
+
+**What to look for:** The candidate should be able to clearly contrast the time-boxed, structured nature of Scrum with the continuous flow model of Kanban. Mentioning metrics (Velocity vs. Cycle Time) is a strong indicator of practical knowledge.
+
+---
+
+#### 7. Question: What is a WIP (Work in Progress) limit in Kanban, and why is it so important?
+
+**Answer:**
+A **WIP limit** is an explicit rule that limits the maximum number of work items that can be in a particular stage (or column) of the workflow at any given time.
+
+It is arguably the most important concept in Kanban because:
+1.  **It exposes bottlenecks:** When a column hits its WIP limit, no new work can be pulled into it. This forces the team to swarm on the bottleneck and resolve the issue that is slowing down the process.
+2.  **It promotes a "Stop Starting, Start Finishing" culture:** It prevents the team from starting too many tasks at once and encourages them to focus on completing existing work. This dramatically reduces cycle time.
+3.  **It creates a pull system:** Work is "pulled" into the next stage only when there is capacity. This creates a smooth, predictable flow of value.
+
+**What to look for:** A clear definition and, more importantly, a strong explanation of the *why*. A great answer will focus on how WIP limits expose problems and drive a culture of finishing work.
+
+---
+
+### Advanced / Situational & Philosophical
+
+These questions are for senior roles and test experience, problem-solving, and a deeper understanding.
+
+#### 8. Question: Describe a time your team failed to meet a sprint goal. What happened, and what did you learn from the experience?
+
+**Answer:**
+This is a behavioral question, so the answer should follow the STAR (Situation, Task, Action, Result) format.
+
+*   **Situation:** "In a previous project, we were working on a critical new feature for a product launch. Our sprint goal was to deliver the core functionality. We were confident we could do it."
+*   **Task:** "We pulled in five user stories that we believed would meet the sprint goal. However, about halfway through the sprint, we realized one of the key stories was far more complex than we had estimated due to an unforeseen dependency on a legacy system."
+*   **Action:** "First, we communicated the risk to the Product Owner immediately. We explained that the original sprint goal was in jeopardy. In our next Daily Scrum, we focused the entire team on the complex story to see if we could solve it together. When it was clear we couldn't finish it all, we worked with the PO to redefine the scope. We split the problematic story, focusing on delivering a smaller but still valuable part of the feature that could be demonstrated."
+*   **Result:** "We didn't meet our original, ambitious sprint goal. However, we did deliver a valuable, working increment of software and provided transparency to our stakeholders. In our Sprint Retrospective, we identified the root cause: we weren't spending enough time on backlog refinement and technical discovery for complex stories. As a result, we dedicated a specific time each week to 'spike' and research high-risk stories before they entered a sprint. This improved our forecasting and we consistently met our sprint goals after that."
+
+**What to look for:** The candidate should take ownership of the failure and not blame others. The answer must demonstrate a mature, process-oriented response: transparency, collaboration with the PO, and using the retrospective to create a concrete, actionable improvement.
+
+---
+
+#### 9. Question: A stakeholder continually bypasses the Product Owner and comes directly to you (a developer) with "urgent" requests. How do you handle this?
+
+**Answer:**
+This is a common challenge that tests a candidate's understanding of Scrum roles and their ability to handle difficult conversations professionally.
+
+A good response would be:
+"My approach would be to protect the integrity of the sprint and respect the Scrum process, while still being helpful to the stakeholder.
+
+1.  **Listen and Acknowledge:** I would first listen to the stakeholder's request to understand their need and its urgency. I'd acknowledge that their request is important.
+2.  **Explain the Process:** I would politely explain our team's process—that all new work needs to be prioritized by the Product Owner to ensure we are always working on the most valuable items for the business as a whole. I would explain that taking on unplanned work directly disrupts our ability to meet the sprint goal we committed to.
+3.  **Redirect and Facilitate:** I would then redirect them to the Product Owner. I would even offer to facilitate the introduction: 'That sounds really important. Our Product Owner, [PO's Name], is responsible for managing all incoming work. Let's go talk to them together so we can get this on their radar and prioritize it appropriately.'
+4.  **Inform the Team:** I would also make sure to mention this conversation to both the Product Owner and the Scrum Master so they are aware of the pressure and can help reinforce the process at a higher level."
+
+**What to look for:** The answer should not be confrontational. It should demonstrate coaching skills, a commitment to the process, and a focus on transparency and collaboration. The goal is to educate the stakeholder, not to shut them down.
+***
