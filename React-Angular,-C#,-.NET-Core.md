@@ -602,3 +602,208 @@ In this case, you would use `git cherry-pick <commit-hash>` to grab only the spe
 
 **What to look for:** The candidate should understand that `cherry-pick` is for applying a *single commit*. The hotfix scenario is the classic and best example of its proper use.
 ***
+create interview questions and answers on API development
+***
+Of course. Here is a comprehensive set of interview questions and answers on API development, primarily focusing on RESTful APIs, which are the industry standard. The questions are categorized by difficulty level.
+
+---
+
+### Beginner / Junior Developer Level
+
+These questions cover the fundamental concepts and terminology of APIs.
+
+#### 1. Question: What is an API, and can you provide a simple analogy?
+
+**Answer:**
+An API (Application Programming Interface) is a set of rules, protocols, and tools that allows different software applications to communicate with each other. It defines the methods and data formats that applications can use to request and exchange information.
+
+**Analogy:** An API is like a **waiter in a restaurant**.
+*   **You (the client)** want to order food, but you don't know how the kitchen (the server/service) works.
+*   You give your order to the **waiter (the API)** using a specific format from the menu (the API documentation).
+*   The waiter takes your request to the kitchen.
+*   The kitchen prepares your food and gives it back to the waiter.
+*   The waiter brings the food back to you.
+
+You don't need to know how the kitchen operates; you just need to know how to talk to the waiter. Similarly, a client application doesn't need to know how the server is implemented; it just needs to know how to make requests to the API.
+
+**What to look for:** The candidate should define an API as a contract or interface for communication. The analogy should be clear and correctly map the client, server, and API roles.
+
+---
+
+#### 2. Question: What is REST, and what are its key principles?
+
+**Answer:**
+REST (Representational State Transfer) is an **architectural style** for designing networked applications. It's not a protocol or a standard but a set of constraints to follow when creating web services. An API that follows these principles is called a "RESTful" API.
+
+The key principles are:
+1.  **Client-Server Architecture:** The client (who consumes the data) and the server (who provides the data) are separated. This allows them to evolve independently.
+2.  **Statelessness:** Each request from a client to the server must contain all the information needed to understand and complete the request. The server does not store any client context or session state between requests.
+3.  **Cacheability:** Responses must define themselves as cacheable or not. This helps improve performance and scalability by allowing clients or intermediaries to reuse response data.
+4.  **Uniform Interface:** This is a core principle that simplifies the architecture. It includes:
+    *   **Resource-Based:** Resources are identified by URIs (e.g., `/users/123`).
+    *   **Manipulation of Resources Through Representations:** The client interacts with a representation of the resource (typically JSON or XML).
+    *   **Self-Descriptive Messages:** Each request and response contains enough information to describe how to process it.
+    *   **HATEOAS (Hypermedia as the Engine of Application State):** Responses can include links to other related actions or resources, allowing the client to navigate the API.
+
+**What to look for:** The candidate must identify REST as an architectural style, not a protocol. They should be able to name and briefly explain at least Client-Server, Statelessness, and Uniform Interface. Mentioning HATEOAS is a bonus.
+
+---
+
+#### 3. Question: What are the most common HTTP methods (verbs) used in a RESTful API, and what do they map to?
+
+**Answer:**
+The common HTTP methods map directly to CRUD (Create, Read, Update, Delete) operations:
+
+*   **`GET`**: **Read** - Retrieves a resource or a collection of resources. (e.g., `GET /users/123` retrieves user 123).
+*   **`POST`**: **Create** - Creates a new resource. The new resource data is sent in the request body. (e.g., `POST /users` creates a new user).
+*   **`PUT`**: **Update/Replace** - Updates an existing resource completely. The entire resource data must be sent in the request body. If the resource doesn't exist, it can create it. (e.g., `PUT /users/123` replaces user 123's data).
+*   **`DELETE`**: **Delete** - Removes a resource. (e.g., `DELETE /users/123` deletes user 123).
+*   **`PATCH`**: **Partial Update** - Applies a partial modification to a resource. Only the fields that need to be changed are sent in the request body.
+
+**What to look for:** The candidate must correctly map the four main verbs (`GET`, `POST`, `PUT`, `DELETE`) to their corresponding CRUD operations. A strong answer will also include `PATCH` and explain the difference between `PUT` (replace) and `PATCH` (partial update).
+
+---
+
+### Intermediate Level
+
+These questions dive into API design, security, and best practices.
+
+#### 4. Question: How should you handle API versioning? Describe a few common strategies.
+
+**Answer:**
+API versioning is crucial for allowing you to evolve your API without breaking existing client applications.
+
+Common strategies include:
+1.  **URI Path Versioning (Most Common):** The version is included directly in the URL path. It's explicit and easy to see.
+    *   **Example:** `https://api.example.com/v1/products`
+    *   **Pros:** Very clear and simple. Easy to browse different API versions.
+    *   **Cons:** Violates the principle that a URI should represent a unique resource.
+
+2.  **Query Parameter Versioning:** The version is specified as a query parameter.
+    *   **Example:** `https://api.example.com/products?api-version=1`
+    *   **Pros:** Simple to implement and doesn't clutter the URI path.
+    *   **Cons:** Can be easily omitted, leading to unexpected behavior if a default version isn't handled carefully.
+
+3.  **Custom Header Versioning:** The version is passed in a custom HTTP header.
+    *   **Example:** `Accept-version: v1` or `X-API-Version: 1`
+    *   **Pros:** Keeps the URI clean. Considered by some to be a purer REST approach as the URI still points to the same resource.
+    *   **Cons:** Less intuitive for users exploring the API in a browser. Requires custom client-side code.
+
+**What to look for:** The candidate should understand *why* versioning is important. They should be able to describe at least two of the common methods and ideally discuss the pros and cons of each.
+
+---
+
+#### 5. Question: What is the difference between Authentication and Authorization in the context of APIs?
+
+**Answer:**
+This is a fundamental security concept.
+
+*   **Authentication** is the process of verifying **who you are**. It's about proving your identity. Common authentication mechanisms include:
+    *   API Keys
+    *   Basic Auth (Username/Password)
+    *   OAuth 2.0
+    *   JSON Web Tokens (JWT)
+
+*   **Authorization** is the process of verifying **what you are allowed to do**. It happens *after* successful authentication and determines if you have permission to access a specific resource or perform a specific action. Common authorization mechanisms include:
+    *   Role-Based Access Control (RBAC)
+    *   Scopes (in OAuth 2.0)
+    *   Claims-based authorization (often used with JWTs)
+
+**Analogy:** Authentication is showing your ID to enter a building. Authorization is checking if your keycard allows you to open a specific office door inside that building.
+
+**What to look for:** A clear distinction between "who you are" (authentication) and "what you can do" (authorization). The ability to provide examples of mechanisms for each shows practical knowledge.
+
+---
+
+#### 6. Question: What does it mean for an API operation to be "idempotent"? Which HTTP methods should be idempotent?
+
+**Answer:**
+An operation is **idempotent** if making the same request multiple times has the same effect as making it once. The result on the server state is identical after the first successful request. This is very important for building robust systems, as it allows a client to safely retry a request if it's unsure whether the first one succeeded (e.g., due to a network error).
+
+*   **Idempotent Methods:**
+    *   **`GET`**: Always idempotent. Retrieving data doesn't change it.
+    *   **`PUT`**: Idempotent. If you send the same "replace" request multiple times, the resource will have the same final state.
+    *   **`DELETE`**: Idempotent. The first request deletes the resource. Subsequent requests will return a `404 Not Found`, but the state of the system (the resource being gone) is the same.
+    *   **`PATCH`**: Can be idempotent but is not guaranteed. A `PATCH` to increment a counter (`{ "op": "increment", "path": "/views", "value": 1 }`) would not be idempotent.
+
+*   **Non-Idempotent Method:**
+    *   **`POST`**: Not idempotent. Making the same `POST` request multiple times will create multiple new resources.
+
+**What to look for:** A correct definition of idempotency. The candidate must correctly classify `GET`, `PUT`, and `DELETE` as idempotent and `POST` as non-idempotent. The nuance around `PATCH` is a sign of a more senior developer.
+
+---
+
+### Advanced Level
+
+These questions cover complex architectural patterns, security, and performance optimization.
+
+#### 7. Question: Compare and contrast three common API security mechanisms: API Keys, OAuth 2.0, and JWTs.
+
+**Answer:**
+*   **API Keys:**
+    *   **What it is:** A simple, unique string that is passed with each request to identify the calling application.
+    *   **Use Case:** Best for simple server-to-server authentication or identifying projects for usage tracking/billing.
+    *   **Pros:** Very easy to implement and use.
+    *   **Cons:** Not very secure. The key is often long-lived and if exposed, provides full access. It authenticates the *application*, not the *user*.
+
+*   **OAuth 2.0:**
+    *   **What it is:** An **authorization framework**, not an authentication protocol. It allows a user to grant a third-party application limited access to their resources on another service, without sharing their credentials. It involves roles like resource owner, client, and authorization server. It provides an access token.
+    *   **Use Case:** The standard for third-party authorization (e.g., "Log in with Google/Facebook").
+    *   **Pros:** Highly secure and flexible. Provides fine-grained control over access (scopes).
+    *   **Cons:** Complex to implement from scratch.
+
+*   **JSON Web Tokens (JWTs):**
+    *   **What it is:** A compact, URL-safe standard for creating access tokens that assert some number of "claims" (e.g., user ID, roles, expiration time). A JWT is self-contained and digitally signed, so its integrity can be verified by the recipient.
+    *   **Use Case:** Often used as the *access token* within an OAuth 2.0 flow or for standalone authentication in SPAs and microservices. Because they are self-contained, they are great for stateless authentication.
+    *   **Pros:** Stateless (no need to store session data on the server). Portable and self-contained.
+    *   **Cons:** Once issued, a JWT cannot be easily revoked before it expires.
+
+**What to look for:** The candidate should understand that these are not mutually exclusive (JWTs are often used with OAuth 2.0). They should be able to articulate the primary use case for each and discuss the trade-offs in security and complexity.
+
+---
+
+#### 8. Question: How would you design an API to handle a request that could return a very large dataset (e.g., millions of records)?
+
+**Answer:**
+You should never return a massive dataset in a single response. This would be slow, consume huge amounts of memory on both the server and client, and be prone to network failures. The solution is **pagination**.
+
+Common pagination strategies are:
+1.  **Offset/Limit Pagination (Page-based):** The client requests a specific "page" of results.
+    *   **Request:** `GET /products?page=2&limit=100`
+    *   **Pros:** Simple to implement and intuitive for users ("Go to page 2").
+    *   **Cons:** Can be inefficient for very large datasets, as the database has to skip `(page - 1) * limit` rows. It's also unreliable if new data is being added or removed, as the contents of a page can shift.
+
+2.  **Cursor-based Pagination (Seek Method):** The client receives a "cursor" (an opaque pointer to the next item or page) in the response. To get the next set of data, the client sends this cursor back in the next request.
+    *   **Response:** `{ "data": [...], "next_cursor": "aBcDeF123" }`
+    *   **Next Request:** `GET /products?cursor=aBcDeF123`
+    *   **Pros:** Highly performant, as it can use an indexed `WHERE` clause (e.g., `WHERE created_at > [cursor_timestamp]`). It's stable even when new data is added.
+    *   **Cons:** Slightly more complex to implement. Doesn't allow jumping to a specific page.
+
+For very large datasets, **cursor-based pagination is the superior approach.**
+
+**What to look for:** The immediate answer should be "pagination." A senior candidate will be able to describe and compare both offset and cursor-based methods and explain why cursor-based pagination is more scalable.
+
+---
+
+#### 9. Question: What is API Rate Limiting, and why is it important? How might you implement it?
+
+**Answer:**
+**Rate limiting** is the practice of controlling the number of requests a client can make to an API within a specific time window.
+
+**Why it's important:**
+1.  **Prevent Abuse:** Protects against Denial-of-Service (DoS) attacks and malicious bots.
+2.  **Ensure Fair Usage:** Prevents a single high-traffic client from degrading the service for all other users.
+3.  **Manage Costs:** For APIs that trigger expensive operations or rely on paid third-party services, rate limiting can control costs.
+
+**How to implement it:**
+A common approach is using the **Token Bucket** algorithm (or similar, like Leaky Bucket).
+1.  For each client (identified by API key, IP address, etc.), maintain a "bucket" with a certain capacity of tokens.
+2.  The bucket is refilled with tokens at a fixed rate (e.g., 10 tokens per minute).
+3.  When a request comes in, a token is removed from the bucket.
+4.  If the bucket is empty, the request is rejected with an `HTTP 429 Too Many Requests` status code.
+5.  It's also good practice to return HTTP headers in the response to inform the client of their current rate limit status (e.g., `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`).
+
+This state (the token count for each client) is typically stored in a fast in-memory cache like Redis.
+
+**What to look for:** The candidate should be able to explain the "why" (prevent abuse, ensure fairness). For implementation, mentioning the use of a key-value store like Redis and the `429` status code shows practical knowledge. Describing a specific algorithm like Token Bucket is a sign of a senior-level understanding.
+***
