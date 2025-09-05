@@ -1,3 +1,5 @@
+[https://github.com/Azure-Samples/azure-functions-flex-consumption-samples?tab=readme-ov-file](https://github.com/Azure-Samples/azure-functions-flex-consumption-samples?tab=readme-ov-file)
+***
 explain creation of Azure function with http trigger in visual studio with code example
 ***
 Of course! Here is a comprehensive guide on how to create, understand, and test an Azure Function with an HTTP trigger using Visual Studio.
