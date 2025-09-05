@@ -1264,3 +1264,304 @@ finally {
 }
 ```
 ***
+how to handle messages in Azure ServiceBus with .Net core ?
+***
+Of course. Handling messages in Azure Service Bus with .NET is a core task for building robust, distributed applications. The modern `Azure.Messaging.ServiceBus` NuGet package makes this process streamlined and efficient.
+
+This guide will provide a comprehensive walkthrough with code examples for:
+
+1.  **Project Setup and Configuration**
+2.  **Sending Messages** (to a Queue or Topic)
+3.  **Receiving and Processing Messages** (using the recommended `ServiceBusProcessor`)
+4.  **Manually Receiving Messages** (using `ServiceBusReceiver`)
+5.  **Settling Messages** (Complete, Abandon, Dead-Letter)
+6.  **Best Practices** (Dependency Injection)
+
+---
+
+### 1. Project Setup and Configuration
+
+#### A. Create a .NET Project
+
+Create a new .NET project. A Console App is perfect for this demonstration.
+
+```bash
+dotnet new console -n ServiceBusNetDemo
+cd ServiceBusNetDemo
+```
+
+#### B. Install the NuGet Package
+
+Install the latest Azure Service Bus SDK.
+
+```bash
+dotnet add package Azure.Messaging.ServiceBus
+```
+
+#### C. Get Your Connection String
+
+1.  In the Azure portal, navigate to your Service Bus namespace.
+2.  Go to **Shared access policies**.
+3.  Click on **RootManageSharedAccessKey** (or a more restricted key you've created).
+4.  Copy the **Primary Connection String**. You'll need this for your application.
+
+#### D. Configure Your Application
+
+For a simple console app, you can hardcode the connection string, but for real applications, use `appsettings.json` or environment variables.
+
+```csharp
+// Program.cs
+// For a real app, load this from a configuration file (appsettings.json)
+string connectionString = "YOUR_SERVICE_BUS_CONNECTION_STRING";
+string queueName = "my-dotnet-queue"; // The name of your queue
+```
+
+---
+
+### 2. Sending Messages
+
+Sending messages involves creating a `ServiceBusClient` and then a `ServiceBusSender`.
+
+#### A. Sending a Single Message
+
+The body of a message is `BinaryData`, which can be easily created from a string, a byte array, or by serializing an object to JSON.
+
+```csharp
+using Azure.Messaging.ServiceBus;
+using System.Text.Json; // For JSON serialization
+
+// --- Configuration ---
+string connectionString = "YOUR_SERVICE_BUS_CONNECTION_STRING";
+string queueName = "my-dotnet-queue";
+// --- End Configuration ---
+
+await using var client = new ServiceBusClient(connectionString);
+await using var sender = client.CreateSender(queueName);
+
+try
+{
+    // --- Option 1: Send a simple string message ---
+    string textMessage = "Hello from .NET at " + DateTime.Now;
+    ServiceBusMessage message1 = new ServiceBusMessage(textMessage);
+    await sender.SendMessageAsync(message1);
+    Console.WriteLine($"Sent: '{textMessage}'");
+
+    // --- Option 2: Send a message from a custom object (serialized to JSON) ---
+    var order = new { OrderId = 123, Quantity = 5, Item = "Laptop" };
+    string jsonBody = JsonSerializer.Serialize(order);
+    ServiceBusMessage message2 = new ServiceBusMessage(jsonBody)
+    {
+        // Add custom properties for filtering/routing
+        ApplicationProperties = { { "Priority", "High" } }
+    };
+    await sender.SendMessageAsync(message2);
+    Console.WriteLine("Sent order message.");
+}
+finally
+{
+    // The 'await using' statement automatically disposes the client and sender
+    Console.WriteLine("Sender has been closed.");
+}
+```
+
+#### B. Sending a Batch of Messages (Highly Recommended for Performance)
+
+Sending messages in a batch significantly reduces the number of network calls and improves throughput.
+
+```csharp
+await using var client = new ServiceBusClient(connectionString);
+await using var sender = client.CreateSender(queueName);
+
+// Create a batch object
+using ServiceBusMessageBatch messageBatch = await sender.CreateMessageBatchAsync();
+
+for (int i = 1; i <= 5; i++)
+{
+    // Try to add a message to the batch. If the batch is full, it will return false.
+    if (!messageBatch.TryAddMessage(new ServiceBusMessage($"Message {i}")))
+    {
+        // If the batch is full, throw an exception or send the current batch and create a new one.
+        throw new Exception($"The message {i} is too large to fit in the batch.");
+    }
+}
+
+try
+{
+    await sender.SendMessagesAsync(messageBatch);
+    Console.WriteLine($"A batch of {messageBatch.Count} messages has been published.");
+}
+finally
+{
+    await sender.DisposeAsync();
+    await client.DisposeAsync();
+}
+```
+
+---
+
+### 3. Receiving Messages with `ServiceBusProcessor` (Recommended)
+
+The `ServiceBusProcessor` is the best way to listen for messages continuously. It runs a message pump in the background, handles concurrent message processing, automatically renews message locks, and provides a simple event-based model.
+
+This is the standard pattern for background services, web jobs, or any long-running listener application.
+
+```csharp
+using Azure.Messaging.ServiceBus;
+using System;
+using System.Threading.Tasks;
+
+// --- Configuration ---
+string connectionString = "YOUR_SERVICE_BUS_CONNECTION_STRING";
+string queueName = "my-dotnet-queue";
+// --- End Configuration ---
+
+// The client is the main entry point to the Service Bus library.
+await using var client = new ServiceBusClient(connectionString);
+
+// The processor is responsible for processing messages from a specific queue or subscription.
+// By default, it will process one message at a time.
+var processor = client.CreateProcessor(queueName, new ServiceBusProcessorOptions());
+
+try
+{
+    // 1. Define the handler for successfully processed messages
+    processor.ProcessMessageAsync += MessageHandler;
+
+    // 2. Define the handler for any errors that occur
+    processor.ProcessErrorAsync += ErrorHandler;
+
+    // 3. Start processing
+    await processor.StartProcessingAsync();
+
+    Console.WriteLine("Waiting for messages. Press any key to end processing.");
+    Console.ReadKey();
+
+    // 4. Stop processing
+    Console.WriteLine("\nStopping the receiver...");
+    await processor.StopProcessingAsync();
+    Console.WriteLine("Stopped receiving messages.");
+}
+finally
+{
+    // The 'await using' will automatically close and dispose the processor and client.
+}
+
+// Handler for received messages
+async Task MessageHandler(ProcessMessageEventArgs args)
+{
+    string body = args.Message.Body.ToString();
+    Console.WriteLine($"Received: {body}");
+
+    // Get custom properties
+    if(args.Message.ApplicationProperties.TryGetValue("Priority", out var priorityValue))
+    {
+        Console.WriteLine($"  Priority: {priorityValue}");
+    }
+
+    // "Settle" the message by completing it.
+    // This removes the message from the queue.
+    await args.CompleteMessageAsync(args.Message);
+}
+
+// Handler for exceptions and errors
+Task ErrorHandler(ProcessErrorEventArgs args)
+{
+    Console.WriteLine($"Error Source: {args.ErrorSource}");
+    Console.WriteLine($"Exception: {args.Exception.ToString()}");
+    return Task.CompletedTask;
+}
+```
+
+---
+
+### 4. Manually Receiving Messages with `ServiceBusReceiver`
+
+You can also receive messages manually. This is useful for scenarios where you only want to pull one message or a small batch at a time, such as in an Azure Function with a timer trigger or a simple script.
+
+```csharp
+await using var client = new ServiceBusClient(connectionString);
+
+// Create a receiver that we can use to receive the message
+var receiver = client.CreateReceiver(queueName, new ServiceBusReceiverOptions
+{
+    // PeekLock is the default, where the message is locked but not deleted.
+    ReceiveMode = ServiceBusReceiveMode.PeekLock
+});
+
+Console.WriteLine("Attempting to receive one message...");
+ServiceBusReceivedMessage receivedMessage = await receiver.ReceiveMessageAsync(TimeSpan.FromSeconds(10));
+
+if (receivedMessage != null)
+{
+    string body = receivedMessage.Body.ToString();
+    Console.WriteLine($"Received and processing: {body}");
+
+    // Settle the message based on processing outcome
+    await receiver.CompleteMessageAsync(receivedMessage);
+    Console.WriteLine("Message has been completed.");
+}
+else
+{
+    Console.WriteLine("No message was received within the time limit.");
+}
+```
+
+---
+
+### 5. Settling a Message
+
+When you use `PeekLock` mode (the default and recommended mode), you **must** explicitly tell Service Bus what to do with the message after you've processed it.
+
+Using either the `args` from the `ServiceBusProcessor` or the `ServiceBusReceiver` instance:
+
+*   **Complete a message:** The message was processed successfully and should be deleted from the queue.
+    ```csharp
+    await receiver.CompleteMessageAsync(receivedMessage);
+    // or from processor:
+    await args.CompleteMessageAsync(args.Message);
+    ```
+
+*   **Abandon a message:** An error occurred, but the message should be returned to the queue to be processed again by another receiver.
+    ```csharp
+    await receiver.AbandonMessageAsync(receivedMessage);
+    // or from processor:
+    await args.AbandonMessageAsync(args.Message);
+    ```
+
+*   **Dead-Letter a message:** The message is invalid or cannot be processed (a "poison message"). It is moved to a special sub-queue called the Dead-Letter Queue (DLQ) for later inspection.
+    ```csharp
+    // Provide a reason for dead-lettering.
+    await receiver.DeadLetterMessageAsync(receivedMessage, "InvalidData", "Message body could not be deserialized.");
+    // or from processor:
+    await args.DeadLetterMessageAsync(args.Message, "InvalidData");
+    ```
+
+---
+
+### 6. Best Practices: Dependency Injection
+
+In a real application (like an ASP.NET Core API or Worker Service), you should not create `ServiceBusClient` instances repeatedly. It's an expensive object designed to be a long-lived singleton.
+
+In your `Program.cs` file, register it with the DI container:
+
+```csharp
+// Program.cs for an ASP.NET Core app or Worker Service
+
+builder.Services.AddAzureClients(clientBuilder =>
+{
+    // Use the connection string from appsettings.json
+    string connectionString = builder.Configuration.GetConnectionString("ServiceBus");
+
+    // Register a singleton ServiceBusClient
+    clientBuilder.AddServiceBusClient(connectionString);
+
+    // You can also register named senders for specific queues/topics
+    // This is useful so you don't have to specify the queue name every time.
+    clientBuilder.AddClient<ServiceBusSender, ServiceBusClientOptions>((_, _, provider) =>
+        provider.GetRequiredService<ServiceBusClient>().CreateSender("my-dotnet-queue")
+    ).WithName("MyQueueSender");
+});
+```
+
+Then you can inject a `ServiceBusClient` or a named `ServiceBusSender` directly into your services via the constructor.
+***
