@@ -296,3 +296,389 @@ public List<string> GetTopCustomers(List<Order> allOrders)
 **Follow-up Answer:**
 "You would add a `.Distinct()` call after the `.Select()` to ensure you only get unique names. If you wanted the top 5 unique customers based on their *total spending* in that period, the query would be more complex, likely involving a `GroupBy`."
 ***
+get Zoran Horvat's C# challenges with solutions
+***
+Of course. Zoran Horvat is a highly respected C# expert, author, and Pluralsight instructor, best known for his work on functional programming principles, clean code, and refactoring complex C# applications.
+
+His "challenges" are less about solving simple algorithmic puzzles and more about **refactoring existing, problematic code into a robust, maintainable, and expressive solution**. He focuses on shifting developers' mindsets away from procedural or anemic designs toward rich domain models and functional concepts.
+
+Since his most famous challenges are part of his proprietary Pluralsight courses (like "Refactoring from Anemic Domain Model to a Rich One"), I cannot reproduce them directly. However, I can create a set of representative challenges that embody his core principles, complete with a "problem" state and a "solution" state that reflects his style.
+
+---
+
+### Where to Find Zoran Horvat's Actual Content:
+
+*   **Pluralsight:** This is the primary source. His key courses are:
+    *   *Refactoring from Anemic Domain Model to a Rich One*
+    *   *Making Your C# Code More Functional*
+    *   *Tactical Design Patterns in .NET*
+    *   *Writing Clean Code in C#*
+*   **His Blog:** [horvat.tech](https://horvat.tech/)
+*   **YouTube:** Search for his conference talks, where he often discusses these concepts.
+
+---
+
+### Representative Challenge 1: Avoiding Nulls (The `Maybe`/`Option` Type)
+
+This is a classic Horvat theme: `null` is a source of bugs and should be avoided. The goal is to make the type system explicitly handle the absence of a value.
+
+#### The Challenge: Problem Code
+
+You have a repository that returns a customer. If the customer is not found, it returns `null`. The calling code is then forced to perform a null check.
+
+```csharp
+// ===== PROBLEM CODE =====
+
+public class Customer
+{
+    public int Id { get; set; }
+    public string Name { get; set; }
+}
+
+public class CustomerRepository
+{
+    private readonly List<Customer> _customers = new List<Customer>
+    {
+        new Customer { Id = 1, Name = "Alice" }
+    };
+
+    // This method can return null, the "billion-dollar mistake".
+    public Customer? GetById(int id)
+    {
+        return _customers.FirstOrDefault(c => c.Id == id);
+    }
+}
+
+public class Controller
+{
+    public void DisplayCustomerName(int id)
+    {
+        var repo = new CustomerRepository();
+        var customer = repo.GetById(id);
+
+        // This is a "code smell". We are forced to check for null.
+        // What if a developer forgets this check? NullReferenceException!
+        if (customer != null)
+        {
+            Console.WriteLine($"Customer found: {customer.Name.ToUpper()}");
+        }
+        else
+        {
+            Console.WriteLine("Customer not found.");
+        }
+    }
+}
+```
+
+#### The Solution: Refactored with a `Maybe<T>` Type
+
+The solution is to introduce a `Maybe<T>` (or `Option<T>`) type that explicitly represents a value that might be absent. This forces the caller to handle both the `Some` (value exists) and `None` (value is absent) cases.
+
+```csharp
+// ===== SOLUTION CODE =====
+
+// 1. First, define a simple Maybe<T> type
+public readonly struct Maybe<T>
+{
+    private readonly T _value;
+    public bool HasValue { get; }
+
+    private Maybe(T value)
+    {
+        _value = value;
+        HasValue = true;
+    }
+
+    // Public property to safely get the value.
+    public T Value => HasValue ? _value : throw new InvalidOperationException("Value is not present.");
+
+    public static Maybe<T> Some(T value) => new Maybe<T>(value);
+    public static Maybe<T> None => new Maybe<T>();
+
+    // A helper method to handle both cases without exceptions
+    public TResult Match<TResult>(Func<T, TResult> onSome, Func<TResult> onNone)
+    {
+        return HasValue ? onSome(Value) : onNone();
+    }
+}
+
+// 2. Refactor the Repository
+public class CustomerRepositoryRefactored
+{
+    private readonly List<Customer> _customers = new List<Customer> { new Customer { Id = 1, Name = "Alice" } };
+
+    // The method signature now makes it clear that a customer might not be found.
+    public Maybe<Customer> GetById(int id)
+    {
+        var customer = _customers.FirstOrDefault(c => c.Id == id);
+        return customer != null ? Maybe<Customer>.Some(customer) : Maybe<Customer>.None;
+    }
+}
+
+// 3. Refactor the Controller
+public class ControllerRefactored
+{
+    public void DisplayCustomerName(int id)
+    {
+        var repo = new CustomerRepositoryRefactored();
+        var maybeCustomer = repo.GetById(id);
+
+        // The calling code is now much more expressive and safe.
+        // We are forced by the type system to handle both possibilities.
+        string message = maybeCustomer.Match(
+            onSome: customer => $"Customer found: {customer.Name.ToUpper()}",
+            onNone: () => "Customer not found."
+        );
+
+        Console.WriteLine(message);
+    }
+}
+```
+
+---
+
+### Representative Challenge 2: Avoiding Exceptions for Control Flow (The `Result` Type)
+
+Zoran Horvat argues that exceptions should be for *exceptional, unrecoverable* situations, not for predictable business logic failures (like validation errors).
+
+#### The Challenge: Problem Code
+
+A service method attempts to register a user. If the user's email is invalid or already exists, it throws a custom exception. The calling code must use a `try-catch` block to handle this expected outcome.
+
+```csharp
+// ===== PROBLEM CODE =====
+
+public class UserRegistrationService
+{
+    public void RegisterUser(string email)
+    {
+        if (string.IsNullOrEmpty(email) || !email.Contains("@"))
+        {
+            throw new ArgumentException("Email is not valid.");
+        }
+        if (email == "existing@test.com")
+        {
+            throw new InvalidOperationException("Email is already taken.");
+        }
+        Console.WriteLine($"User with email {email} registered successfully!");
+    }
+}
+
+public class RegistrationController
+{
+    public void HandleRegistration(string email)
+    {
+        var service = new UserRegistrationService();
+        try
+        {
+            service.RegisterUser(email);
+            Console.WriteLine("Redirecting to success page.");
+        }
+        catch (ArgumentException ex)
+        {
+            Console.WriteLine($"Validation error: {ex.Message}");
+        }
+        catch (InvalidOperationException ex)
+        {
+            Console.WriteLine($"Business rule error: {ex.Message}");
+        }
+    }
+}
+```
+**Problem:** `try-catch` is clumsy for control flow, slow, and hides the possible outcomes from the method signature.
+
+#### The Solution: Refactored with a `Result` Type
+
+The solution is to use a `Result` type, which can represent either `Success` or `Failure`. The `Failure` case contains information about the error.
+
+```csharp
+// ===== SOLUTION CODE =====
+
+// 1. Define a Result type
+public class Result
+{
+    public bool IsSuccess { get; }
+    public bool IsFailure => !IsSuccess;
+    public string Error { get; }
+
+    protected Result(bool isSuccess, string error)
+    {
+        IsSuccess = isSuccess;
+        Error = error;
+    }
+
+    public static Result Ok() => new Result(true, string.Empty);
+    public static Result Fail(string message) => new Result(false, message);
+}
+
+// 2. Refactor the Service
+public class UserRegistrationServiceRefactored
+{
+    // The method signature now clearly communicates its possible outcomes.
+    public Result RegisterUser(string email)
+    {
+        if (string.IsNullOrEmpty(email) || !email.Contains("@"))
+        {
+            return Result.Fail("Email is not valid.");
+        }
+        if (email == "existing@test.com")
+        {
+            return Result.Fail("Email is already taken.");
+        }
+
+        Console.WriteLine($"User with email {email} registered successfully!");
+        return Result.Ok();
+    }
+}
+
+// 3. Refactor the Controller
+public class RegistrationControllerRefactored
+{
+    public void HandleRegistration(string email)
+    {
+        var service = new UserRegistrationServiceRefactored();
+        Result result = service.RegisterUser(email);
+
+        // The calling code is now a simple, clean, and explicit if/else.
+        if (result.IsSuccess)
+        {
+            Console.WriteLine("Redirecting to success page.");
+        }
+        else
+        {
+            Console.WriteLine($"Registration failed: {result.Error}");
+        }
+    }
+}
+```
+
+---
+
+### Representative Challenge 3: From Anemic to Rich Domain Model (Primitive Obsession & Value Objects)
+
+This challenge tackles "Primitive Obsession" (using primitive types like `string`, `int`, `decimal` to represent domain concepts) and anemic models (classes that are just data bags with public setters).
+
+#### The Challenge: Problem Code
+
+An `Order` class uses a `decimal` for the price and a `string` for the currency. The business logic (like preventing negative prices) is scattered and not encapsulated within the `Order` itself.
+
+```csharp
+// ===== PROBLEM CODE =====
+
+// This is an anemic data bag. It has no behavior and can easily
+// be put into an invalid state (e.g., negative amount).
+public class Order
+{
+    public int Id { get; set; }
+    public decimal Amount { get; set; } // Can be negative
+    public string Currency { get; set; } // Can be anything, e.g., "USDollars"
+}
+
+public class OrderProcessingService
+{
+    public void ProcessOrder(Order order)
+    {
+        // Business logic is outside the Order class, leading to duplication and errors.
+        if (order.Amount < 0)
+        {
+            Console.WriteLine("Error: Order amount cannot be negative.");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(order.Currency) || order.Currency.Length != 3)
+        {
+            Console.WriteLine("Error: Invalid currency code.");
+            return;
+        }
+
+        Console.WriteLine($"Processing order for {order.Amount} {order.Currency}");
+    }
+}
+```
+
+#### The Solution: Refactored with Value Objects
+
+The solution is to create **Value Objects** for `Money` and `Currency`. These are small, immutable objects that encapsulate their own validation and logic, ensuring they can never be in an invalid state.
+
+```csharp
+// ===== SOLUTION CODE =====
+
+// 1. Create a Currency Value Object
+public class Currency
+{
+    public string Code { get; }
+
+    private Currency(string code) { Code = code; }
+
+    // Factory method with validation. An invalid Currency can never be created.
+    public static Result<Currency> Create(string code)
+    {
+        if (string.IsNullOrWhiteSpace(code) || code.Length != 3)
+            return Result<Currency>.Fail("Invalid currency code.");
+            
+        return Result<Currency>.Ok(new Currency(code.ToUpper()));
+    }
+}
+// (This would use a generic Result<T> that inherits from Result)
+
+// 2. Create a Money Value Object
+public class Money
+{
+    public decimal Amount { get; }
+    public Currency Currency { get; }
+
+    private Money(decimal amount, Currency currency)
+    {
+        Amount = amount;
+        Currency = currency;
+    }
+    
+    // Factory method with validation.
+    public static Result<Money> Create(decimal amount, Currency currency)
+    {
+        if (amount < 0)
+            return Result<Money>.Fail("Amount cannot be negative.");
+
+        return Result<Money>.Ok(new Money(amount, currency));
+    }
+}
+
+// 3. Refactor the Order class to be a Rich Domain Entity
+public class OrderRefactored
+{
+    public int Id { get; }
+    public Money Price { get; private set; } // The state is now valid and expressive.
+
+    private OrderRefactored(int id, Money price)
+    {
+        Id = id;
+        Price = price;
+    }
+
+    // The creation of an order is controlled and validated.
+    public static Result<OrderRefactored> Create(int id, Money price)
+    {
+        // Add any other order-specific validation here...
+        return Result<OrderRefactored>.Ok(new OrderRefactored(id, price));
+    }
+}
+
+// 4. The service becomes much simpler
+public class OrderProcessingServiceRefactored
+{
+    // The method signature now guarantees it will receive a valid Order.
+    // No need for defensive checks!
+    public void ProcessOrder(OrderRefactored order)
+    {
+        Console.WriteLine($"Processing order for {order.Price.Amount} {order.Price.Currency.Code}");
+    }
+}
+
+// Example of how the code would be called:
+// var currencyResult = Currency.Create("USD");
+// var moneyResult = Money.Create(100.00m, currencyResult.Value);
+// var orderResult = OrderRefactored.Create(1, moneyResult.Value);
+// if (orderResult.IsSuccess) service.ProcessOrder(orderResult.Value);
+```
+
+By using Value Objects, we have **made illegal states unrepresentable**. It's now impossible to create an `Order` with a negative price because the `Money` Value Object won't allow it. The domain concepts are now explicit in the code.
+***
