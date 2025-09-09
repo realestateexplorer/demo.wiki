@@ -945,3 +945,5 @@ public readonly record struct PointRecord(double X, double Y);
 | **Equality**             | Reference equality (by default)                | Value equality (by default)                    | Value equality (by default)                      |
 | **Best For**             | Legacy code; Complex entities with behavior    | Data Transfer Objects (DTOs), Value Objects    | Small, simple value types (e.g., coordinates)    |
 ***
+provide examples for refactoring existing, problematic c# code into a robust, maintainable, and expressive solutions
+***
