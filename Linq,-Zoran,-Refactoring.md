@@ -947,3 +947,399 @@ public readonly record struct PointRecord(double X, double Y);
 ***
 provide examples for refactoring existing, problematic c# code into a robust, maintainable, and expressive solutions
 ***
+Of course. Here are three detailed, real-world examples of refactoring problematic C# code. Each example follows a "Before" and "After" format, explains the core problem (the "code smell"), and demonstrates how the refactored solution is more robust, maintainable, and expressive.
+
+---
+
+### Example 1: Refactoring a `switch` Statement with Polymorphism
+
+This is a classic refactoring that moves code from a procedural style to a more object-oriented design, adhering to the **Open/Closed Principle**.
+
+**The Principle:** Open/Closed Principle (OCP) - Software entities (classes, modules, functions) should be open for extension, but closed for modification.
+
+**The Scenario:** A payment processing service calculates a transaction fee based on the payment method type (`CreditCard`, `PayPal`, `BankTransfer`).
+
+#### Before: The Problematic Code
+
+```csharp
+public enum PaymentMethod
+{
+    CreditCard,
+    PayPal,
+    BankTransfer
+}
+
+public class Payment
+{
+    public decimal Amount { get; set; }
+    public PaymentMethod Method { get; set; }
+}
+
+// This service class is brittle and violates the Open/Closed Principle.
+public class FeeCalculationService
+{
+    public decimal CalculateTransactionFee(Payment payment)
+    {
+        decimal fee = 0;
+        
+        // SMELL: This switch statement will have to be modified every time
+        // a new payment method is added.
+        switch (payment.Method)
+        {
+            case PaymentMethod.CreditCard:
+                // 1.9% fee + $0.30 fixed fee
+                fee = (payment.Amount * 0.019m) + 0.30m;
+                break;
+            case PaymentMethod.PayPal:
+                // 2.9% fee + $0.50 fixed fee
+                fee = (payment.Amount * 0.029m) + 0.50m;
+                break;
+            case PaymentMethod.BankTransfer:
+                // Flat fee of $5.00 for transfers under $10,000, else $10.00
+                fee = payment.Amount < 10000m ? 5.00m : 10.00m;
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(payment.Method), "Unsupported payment method.");
+        }
+        return fee;
+    }
+}
+```
+
+**Why This is Problematic:**
+*   **Violates OCP:** To add a new payment method (e.g., `Crypto`), you must *modify* the `FeeCalculationService` class and its `switch` statement.
+*   **Brittle:** Changing the logic for one case might accidentally break another.
+*   **Hard to Test:** You have to test the entire `CalculateTransactionFee` method with every possible payment method to ensure it works.
+*   **Single Responsibility Principle (SRP) Violation:** The service knows the intimate details of every single fee calculation, mixing multiple responsibilities.
+
+#### After: The Robust Solution (Strategy Pattern)
+
+We refactor this by encapsulating the fee calculation logic for each payment method into its own class (a "strategy").
+
+```csharp
+// 1. Define an interface for the strategy
+public interface IFeeCalculationStrategy
+{
+    decimal CalculateFee(decimal amount);
+}
+
+// 2. Create concrete implementations for each payment method
+public class CreditCardFeeStrategy : IFeeCalculationStrategy
+{
+    public decimal CalculateFee(decimal amount) => (amount * 0.019m) + 0.30m;
+}
+
+public class PayPalFeeStrategy : IFeeCalculationStrategy
+{
+    public decimal CalculateFee(decimal amount) => (amount * 0.029m) + 0.50m;
+}
+
+public class BankTransferFeeStrategy : IFeeCalculationStrategy
+{
+    public decimal CalculateFee(decimal amount) => amount < 10000m ? 5.00m : 10.00m;
+}
+
+// 3. The service now uses a factory or dictionary to resolve the correct strategy
+public class FeeCalculationServiceRefactored
+{
+    private readonly IReadOnlyDictionary<PaymentMethod, IFeeCalculationStrategy> _strategies;
+
+    public FeeCalculationServiceRefactored()
+    {
+        // This dictionary maps the enum to the correct strategy instance.
+        _strategies = new Dictionary<PaymentMethod, IFeeCalculationStrategy>
+        {
+            { PaymentMethod.CreditCard, new CreditCardFeeStrategy() },
+            { PaymentMethod.PayPal, new PayPalFeeStrategy() },
+            { PaymentMethod.BankTransfer, new BankTransferFeeStrategy() }
+        };
+    }
+
+    public decimal CalculateTransactionFee(Payment payment)
+    {
+        if (!_strategies.TryGetValue(payment.Method, out var strategy))
+        {
+            throw new ArgumentOutOfRangeException(nameof(payment.Method), "Unsupported payment method.");
+        }
+        return strategy.CalculateFee(payment.Amount);
+    }
+}
+```
+
+**Why This is Better:**
+*   **Obeys OCP:** To add a new payment method (`Crypto`), you create a new `CryptoFeeStrategy` class and add it to the dictionary. You **do not modify any existing code**. The service is open for extension, closed for modification.
+*   **Maintainable (SRP):** Each strategy class has exactly one reason to change: if its specific fee logic changes.
+*   **Testable:** Each strategy can be unit tested in complete isolation.
+*   **Expressive:** The code's structure now mirrors the business domain: the concept of a "fee calculation strategy" is explicitly represented.
+
+---
+
+### Example 2: Refactoring from Primitive Obsession to a Rich Value Object
+
+This refactoring tackles the problem of overusing primitive types (like `string`) to represent concepts that have their own intrinsic rules and behaviors.
+
+**The Principle:** Encapsulation and Domain-Driven Design (making illegal states unrepresentable).
+
+**The Scenario:** A user registration system that takes an email address as a `string`. Validation logic is scattered and repeated.
+
+#### Before: The Problematic Code
+
+```csharp
+public class User
+{
+    public int Id { get; set; }
+    public string Email { get; set; } // SMELL: Just a string. Can be invalid.
+}
+
+public class UserService
+{
+    public void RegisterUser(string email)
+    {
+        // SMELL: Validation logic is here in the service.
+        if (string.IsNullOrWhiteSpace(email) || !email.Contains("@"))
+        {
+            throw new ArgumentException("Invalid email format.");
+        }
+
+        var user = new User { Email = email.ToLower() };
+        // ... save user to database ...
+    }
+
+    public void SendPasswordReset(string email)
+    {
+        // SMELL: The same validation logic is repeated. What if it's forgotten?
+        if (string.IsNullOrWhiteSpace(email) || !email.Contains("@"))
+        {
+            throw new ArgumentException("Invalid email format.");
+        }
+        
+        // ... logic to send reset email ...
+    }
+}
+```
+
+**Why This is Problematic:**
+*   **No Type Safety:** Any `string` can be passed into these methods, even `"hello world"`. The error only occurs at runtime.
+*   **Scattered Logic:** The validation rules for an "email" are not in one place. They are repeated in every method that accepts an email string.
+*   **Implicit Assumptions:** The code *assumes* the email string is valid after the check. There is no guarantee that an invalid `User` object can't be created somewhere else in the application.
+*   **Primitive Obsession:** We are using a generic `string` for a specific domain concept.
+
+#### After: The Robust Solution (Value Object)
+
+We create an `EmailAddress` Value Object that guarantees its own validity upon creation.
+
+```csharp
+// 1. Create a self-validating, immutable Value Object
+public class EmailAddress
+{
+    public string Value { get; }
+
+    // Private constructor to enforce creation via the factory method
+    private EmailAddress(string value)
+    {
+        Value = value;
+    }
+
+    // Public factory method that returns a valid EmailAddress or an error
+    public static Result<EmailAddress> Create(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email) || !email.Contains("@"))
+        {
+            return Result.Fail<EmailAddress>("Invalid email format.");
+        }
+        // Business rule: emails are always stored in lowercase.
+        return Result.Ok(new EmailAddress(email.ToLower()));
+    }
+
+    // You would also typically override Equals() and GetHashCode() for value equality
+}
+// (Assuming a simple Result<T> class for handling success/failure)
+
+// 2. Refactor the User and Service to use the new type
+public class UserRefactored
+{
+    public int Id { get; set; }
+    public EmailAddress Email { get; set; } // Now uses the expressive, safe type
+}
+
+public class UserServiceRefactored
+{
+    // The method signature now makes its requirements clear: it needs a VALID EmailAddress.
+    public void RegisterUser(EmailAddress email)
+    {
+        // NO validation needed here. It's guaranteed to be valid.
+        var user = new UserRefactored { Email = email };
+        // ... save user to database ...
+    }
+
+    public void SendPasswordReset(EmailAddress email)
+    {
+        // NO validation needed here either.
+        // ... logic to send reset email ...
+    }
+}
+
+// How it's called:
+// var emailResult = EmailAddress.Create("test@example.com");
+// if (emailResult.IsSuccess)
+// {
+//     userService.RegisterUser(emailResult.Value);
+// }
+```
+
+**Why This is Better:**
+*   **Makes Illegal States Unrepresentable:** It is now impossible to create an invalid `EmailAddress` object. If you have an instance of `EmailAddress`, you know it's valid.
+*   **Centralized Logic:** All validation and business rules for emails (like converting to lowercase) live in one place—the `EmailAddress` class.
+*   **Expressive and Safe:** The `RegisterUser(EmailAddress email)` signature is far more expressive than `RegisterUser(string email)`. It communicates intent and improves type safety.
+*   **DRY (Don't Repeat Yourself):** Validation logic is written once and only once.
+
+---
+
+### Example 3: Refactoring a Long Method by Extracting Logic
+
+This refactoring focuses on improving readability and maintainability by breaking down a large, complex method into smaller, well-named ones, adhering to the **Single Responsibility Principle**.
+
+**The Principle:** Single Responsibility Principle (SRP) - A function or class should have only one reason to change.
+
+**The Scenario:** A single method processes a customer order by doing everything: validating the input, applying discounts, calculating taxes, updating the database, and sending a confirmation email.
+
+#### Before: The Problematic "God Method"
+
+```csharp
+public class OrderService
+{
+    public void ProcessOrder(Order order, Customer customer)
+    {
+        // SMELL: This method does way too much. It's hard to read, test, and maintain.
+        
+        // 1. Validation
+        if (order == null || order.OrderLines.Count == 0)
+        {
+            throw new ArgumentException("Order has no items.");
+        }
+        if (customer.IsBlocked)
+        {
+            Console.WriteLine("Customer is blocked. Cannot process order.");
+            return;
+        }
+
+        // 2. Calculate raw total
+        decimal total = 0;
+        foreach (var line in order.OrderLines)
+        {
+            total += line.Price * line.Quantity;
+        }
+
+        // 3. Apply customer-specific discount
+        if (customer.Level == CustomerLevel.Gold)
+        {
+            total *= 0.90m; // 10% discount
+        }
+        else if (customer.Level == CustomerLevel.Silver)
+        {
+            total *= 0.95m; // 5% discount
+        }
+        
+        // 4. Add sales tax
+        total *= 1.0825m; // 8.25% tax
+
+        order.FinalPrice = total;
+
+        // 5. Save to database
+        using (var dbContext = new AppDbContext())
+        {
+            dbContext.Orders.Add(order);
+            dbContext.SaveChanges();
+        }
+
+        // 6. Send confirmation email
+        var emailClient = new SmtpClient("mail.server.com");
+        var message = new MailMessage("sales@company.com", customer.Email, "Your Order", "...");
+        emailClient.Send(message);
+    }
+}
+```
+
+**Why This is Problematic:**
+*   **Unreadable:** It's a long wall of text. It's hard to quickly understand the high-level steps of order processing.
+*   **Hard to Test:** How do you unit test just the discount logic? You can't. You have to set up a full `Order` and `Customer` and mock the database and email client just to test one small piece of business logic.
+*   **High Coupling:** The method is tightly coupled to persistence (EF Core) and notifications (SmtpClient).
+*   **Multiple Reasons to Change:** The method will change if validation rules change, discount logic changes, tax rates change, the database schema changes, *or* the email format changes. This is a massive SRP violation.
+
+#### After: The Well-factored, Expressive Solution
+
+We extract each distinct responsibility into its own well-named method. The main method becomes a simple, readable coordinator.
+
+```csharp
+// This class now focuses SOLELY on the business logic of order processing.
+public class OrderProcessingService
+{
+    // Dependencies are now injected, making the class testable.
+    private readonly IOrderRepository _orderRepository;
+    private readonly INotificationService _notificationService;
+
+    public OrderProcessingService(IOrderRepository orderRepository, INotificationService notificationService)
+    {
+        _orderRepository = orderRepository;
+        _notificationService = notificationService;
+    }
+
+    // The main method is now a clean, high-level summary of the process.
+    public Result ProcessOrder(Order order, Customer customer)
+    {
+        var validationResult = ValidateOrder(order, customer);
+        if (validationResult.IsFailure)
+            return validationResult;
+
+        decimal finalPrice = CalculateFinalPrice(order, customer);
+        order.FinalPrice = finalPrice;
+        
+        _orderRepository.Save(order);
+        _notificationService.SendOrderConfirmation(customer, order);
+
+        return Result.Ok();
+    }
+
+    // Each step is extracted into its own method with a clear name.
+    private Result ValidateOrder(Order order, Customer customer)
+    {
+        if (order == null || !order.OrderLines.Any())
+            return Result.Fail("Order has no items.");
+        if (customer.IsBlocked)
+            return Result.Fail("Customer is blocked.");
+        
+        return Result.Ok();
+    }
+
+    private decimal CalculateFinalPrice(Order order, Customer customer)
+    {
+        decimal rawTotal = order.OrderLines.Sum(line => line.Price * line.Quantity);
+        decimal discountedTotal = ApplyDiscount(rawTotal, customer);
+        decimal finalPrice = AddSalesTax(discountedTotal);
+        return finalPrice;
+    }
+    
+    private decimal ApplyDiscount(decimal total, Customer customer)
+    {
+        return customer.Level switch
+        {
+            CustomerLevel.Gold => total * 0.90m,
+            CustomerLevel.Silver => total * 0.95m,
+            _ => total
+        };
+    }
+    
+    private decimal AddSalesTax(decimal total)
+    {
+        const decimal TaxRate = 1.0825m;
+        return total * TaxRate;
+    }
+}
+```
+
+**Why This is Better:**
+*   **Highly Readable:** The `ProcessOrder` method now reads like a clear, step-by-step description of the business process.
+*   **Testable:** We can now write specific unit tests for `CalculateFinalPrice` by passing in different orders and customers, without needing a database or email server. The external dependencies (`IOrderRepository`, `INotificationService`) are injected and can be easily mocked.
+*   **Maintainable (SRP):** If the tax logic changes, you only need to touch the `AddSalesTax` method. The risk of breaking something else is significantly reduced.
+*   **Loose Coupling:** The core business logic is no longer tied to specific database or email technologies. We can swap out the implementations of the repository or notification service without changing the order processing logic.
+***
