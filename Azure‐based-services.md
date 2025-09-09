@@ -239,3 +239,306 @@ This architecture provides excellent security through network segmentation. A ha
 | **VNet Peering**| A sky-bridge to another building | Connects two Azure VNets privately and securely. |
 | **VPN Gateway**| An encrypted tunnel to headquarters | Connects your VNet to your on-premises network over the internet. |
 ***
+create C# code for Azure functions with HttpTrigger, QueueTrigger, BlobTrigger as well as input binding to SQL Server, Cosmos DB and output binding to send a message to a Service Bus topic
+***
+Of course! This is an excellent request that covers some of the most powerful features of Azure Functions: triggers and bindings.
+
+Here is a complete C# code example for an Azure Functions project. This example uses the **in-process model** with .NET 6/7/8, which is a common and straightforward way to write functions.
+
+I will provide:
+1.  **The C# code for three separate functions.**
+2.  **The required NuGet packages** (`.csproj` file content).
+3.  **The configuration file** (`local.settings.json`).
+4.  **A detailed explanation** of how each part works.
+
+---
+
+### Prerequisites
+
+1.  **Azure Resources:**
+    *   **Azure Storage Account:** For the Function App host, Queues, and Blobs.
+    *   **Azure SQL Server & Database:** With a table ready.
+    *   **Azure Cosmos DB Account:** (SQL API) with a database and container.
+    *   **Azure Service Bus Namespace:** With a Topic created.
+2.  **Local Development Tools:**
+    *   Visual Studio or VS Code.
+    *   .NET 6 SDK or newer.
+    *   Azure Functions Core Tools.
+
+---
+
+### 1. The C# Function Code
+
+Let's create a project with three function files.
+
+#### `Function1_HttpToSqlAndServiceBus.cs`
+
+This function is triggered by an HTTP request, uses an **input binding** to read data from SQL Server, and an **output binding** to send a message to a Service Bus Topic.
+
+```csharp
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Azure.WebJobs;
+using Microsoft.Azure.WebJobs.Extensions.Http;
+using Microsoft.Azure.WebJobs.Extensions.Sql;
+using Microsoft.Extensions.Logging;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+public static class HttpToSqlAndServiceBus
+{
+    // C# record for our Product data
+    public record Product(int ProductId, string Name, decimal Cost);
+
+    [FunctionName("GetProductAndNotify")]
+    [return: ServiceBus("product-updates", Connection = "ServiceBusConnection")]
+    public static async Task<IActionResult> Run(
+        [HttpTrigger(AuthorizationLevel.Function, "get", Route = "products/{id}")] HttpRequest req,
+        [Sql(
+            commandText: "SELECT ProductId, Name, Cost FROM dbo.Products WHERE ProductId = @Id",
+            commandType: System.Data.CommandType.Text,
+            parameters: "@Id={id}",
+            connectionStringSetting: "SqlConnectionString")] IEnumerable<Product> productsFromDb,
+        ILogger log)
+    {
+        log.LogInformation("C# HTTP trigger function processed a request.");
+
+        // The input binding has already queried the database for us!
+        var product = productsFromDb.FirstOrDefault();
+
+        if (product == null)
+        {
+            return new NotFoundObjectResult("Product not found.");
+        }
+
+        // The [return: ServiceBus] attribute will automatically take the return
+        // value of this method and send it as a message to the specified topic.
+        string serviceBusMessage = $"Product retrieved: ID={product.ProductId}, Name='{product.Name}'";
+
+        // We can just return the message we want to send.
+        // But for an API, it's better to return the product and use an IAsyncCollector.
+        // Let's refactor for a better pattern. See the next version below.
+
+        log.LogInformation($"Sending message to Service Bus: {serviceBusMessage}");
+
+        // Return the product info to the HTTP caller
+        return new OkObjectResult(product);
+    }
+}
+```
+
+**Alternative (and often better) version using `IAsyncCollector` for output:**
+
+This pattern is more flexible if you need to send multiple messages or want to return a different value to the HTTP caller than you send to Service Bus.
+
+```csharp
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Azure.WebJobs;
+using Microsoft.Azure.WebJobs.Extensions.Http;
+using Microsoft.Azure.WebJobs.Extensions.Sql;
+using Microsoft.Extensions.Logging;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+
+public static class HttpToSqlAndServiceBusV2
+{
+    public record Product(int ProductId, string Name, decimal Cost);
+
+    [FunctionName("GetProductAndNotifyV2")]
+    public static async Task<IActionResult> Run(
+        [HttpTrigger(AuthorizationLevel.Function, "get", Route = "products/v2/{id}")] HttpRequest req,
+        [Sql(
+            commandText: "SELECT ProductId, Name, Cost FROM dbo.Products WHERE ProductId = @Id",
+            commandType: System.Data.CommandType.Text,
+            parameters: "@Id={id}",
+            connectionStringSetting: "SqlConnectionString")] IEnumerable<Product> productsFromDb,
+        [ServiceBus(
+            "product-updates", // Topic Name
+            Connection = "ServiceBusConnection")] IAsyncCollector<string> serviceBusMessages,
+        ILogger log)
+    {
+        log.LogInformation("C# HTTP trigger function (V2) processed a request.");
+
+        var product = productsFromDb.FirstOrDefault();
+
+        if (product == null)
+        {
+            return new NotFoundObjectResult("Product not found.");
+        }
+
+        // Create a message and add it to the output collector
+        string messagePayload = JsonSerializer.Serialize(new { 
+            message = $"Product {product.Name} was accessed.",
+            productId = product.ProductId,
+            timestamp = System.DateTime.UtcNow
+        });
+        
+        await serviceBusMessages.AddAsync(messagePayload);
+
+        log.LogInformation($"Message for product {product.ProductId} queued to Service Bus.");
+
+        // Return the product data to the original HTTP caller
+        return new OkObjectResult(product);
+    }
+}
+```
+
+#### `Function2_QueueToCosmosDb.cs`
+
+This function is triggered by a new message in an Azure Storage Queue and uses an **input binding** to fetch a corresponding document from Cosmos DB.
+
+```csharp
+using Microsoft.Azure.WebJobs;
+using Microsoft.Extensions.Logging;
+using System.Text.Json.Serialization;
+
+public static class QueueToCosmosDb
+{
+    // C# class for our Cosmos DB Order document
+    public class Order
+    {
+        [JsonPropertyName("id")]
+        public string Id { get; set; }
+        public decimal Amount { get; set; }
+        public string CustomerEmail { get; set; }
+    }
+
+    [FunctionName("ProcessOrderFromQueue")]
+    public static void Run(
+        [QueueTrigger("orders-to-process", Connection = "AzureWebJobsStorage")] string orderId,
+        [CosmosDB(
+            databaseName: "eCommerceDB",
+            containerName: "Orders",
+            Connection = "CosmosDbConnectionString",
+            Id = "{queueTrigger}",
+            PartitionKey = "{queueTrigger}")] Order orderFromCosmos,
+        ILogger log)
+    {
+        log.LogInformation($"C# Queue trigger function processed order ID: {orderId}");
+
+        // The input binding has already fetched the document for us!
+        if (orderFromCosmos != null)
+        {
+            log.LogInformation($"Successfully found order in Cosmos DB. ID: {orderFromCosmos.Id}, Amount: {orderFromCosmos.Amount}");
+            // ... add processing logic here ...
+        }
+        else
+        {
+            log.LogWarning($"Order with ID: {orderId} not found in Cosmos DB.");
+        }
+    }
+}
+```
+
+#### `Function3_BlobTrigger.cs`
+
+This function is triggered when a new blob is created or updated in a specific container. It's a simple example showing the trigger mechanism.
+
+```csharp
+using System.IO;
+using Microsoft.Azure.WebJobs;
+using Microsoft.Extensions.Logging;
+
+public static class BlobProcessor
+{
+    [FunctionName("ProcessNewBlob")]
+    public static void Run(
+        [BlobTrigger("samples-workitems/{name}", Connection = "AzureWebJobsStorage")] Stream myBlob,
+        string name,
+        ILogger log)
+    {
+        log.LogInformation($"C# Blob trigger function processed blob\n" +
+                           $"Name: {name}\n" +
+                           $"Size: {myBlob.Length} Bytes");
+        
+        // You could add logic here to read the stream, parse the data,
+        // and use an output binding to send it somewhere else.
+    }
+}
+```
+
+---
+
+### 2. Project File (`.csproj`)
+
+Your project file should include these NuGet package references.
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework> <!-- or net7.0, net8.0 -->
+    <AzureFunctionsVersion>v4</AzureFunctionsVersion>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Azure.WebJobs.Extensions.Http" Version="3.2.0" />
+    <PackageReference Include="Microsoft.Azure.WebJobs.Extensions.ServiceBus" Version="5.13.3" />
+    <PackageReference Include="Microsoft.Azure.WebJobs.Extensions.Sql" Version="3.0.461" />
+    <PackageReference Include="Microsoft.Azure.WebJobs.Extensions.Storage" Version="5.2.2" />
+    <PackageReference Include="Microsoft.Azure.WebJobs.Extensions.CosmosDB" Version="4.4.0" />
+    <PackageReference Include="Microsoft.NET.Sdk.Functions" Version="4.2.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="host.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="local.settings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
+</Project>
+```
+
+---
+
+### 3. Configuration (`local.settings.json`)
+
+This file stores your connection strings and settings for local development. **Do not check this file into source control.**
+
+```json
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "DefaultEndpointsProtocol=https...;AccountName=...;AccountKey=...;EndpointSuffix=core.windows.net",
+    "FUNCTIONS_WORKER_RUNTIME": "dotnet",
+    "SqlConnectionString": "Server=tcp:your-server.database.windows.net,1433;Initial Catalog=your-db;Persist Security Info=False;User ID=your-user;Password=your-password;MultipleActiveResultSets=False;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;",
+    "CosmosDbConnectionString": "AccountEndpoint=https://your-cosmos-account.documents.azure.com:443/;AccountKey=your-key;",
+    "ServiceBusConnection": "Endpoint=sb://your-namespace.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=your-key"
+  }
+}
+```
+
+---
+
+### 4. How It All Works: A Breakdown
+
+#### Function 1: `GetProductAndNotifyV2`
+*   **`[HttpTrigger]`**: The function starts when a GET request is made to `/api/products/v2/{id}`.
+*   **`[Sql(...)]`**: This is the **input binding**.
+    *   `commandText`: The SQL query to execute. Notice the `@Id` parameter.
+    *   `parameters: "@Id={id}"`: This is the magic. It maps the `{id}` from the HTTP route to the `@Id` parameter in the SQL query. The Functions runtime does this for you automatically.
+    *   `connectionStringSetting`: Tells the function to get the connection string from the `SqlConnectionString` value in `local.settings.json`.
+    *   The result of the query is automatically deserialized into an `IEnumerable<Product>`.
+*   **`[ServiceBus(...)]`**: This is the **output binding**.
+    *   `"product-updates"`: The name of the Service Bus Topic to send messages to.
+    *   `Connection`: The setting that holds the Service Bus connection string.
+    *   `IAsyncCollector<string> serviceBusMessages`: This parameter gives your code a collector object. You can call `.AddAsync()` on it one or more times to send messages. The runtime handles the connection and sending.
+
+#### Function 2: `ProcessOrderFromQueue`
+*   **`[QueueTrigger]`**: The function starts when a new message appears in the `orders-to-process` queue. The content of the message is passed into the `string orderId` parameter.
+*   **`[CosmosDB(...)]`**: This is the **input binding**.
+    *   It's configured with the database and container name.
+    *   `Id = "{queueTrigger}"`: This tells the binding to use the content of the triggering queue message (`orderId`) as the `Id` of the document to retrieve.
+    *   `PartitionKey = "{queueTrigger}"`: Similarly, it uses the queue message content as the partition key for an efficient point-read.
+    *   The runtime fetches the document and deserializes it into the `Order orderFromCosmos` object *before* your code runs.
+
+#### Function 3: `ProcessNewBlob`
+*   **`[BlobTrigger]`**: The function starts when a blob is created or updated in the `samples-workitems` container.
+*   `"samples-workitems/{name}"`: This path tells the trigger to monitor the container and captures the file's name in the `string name` parameter.
+*   `Stream myBlob`: The content of the blob is made available as a stream for efficient processing.
+***
