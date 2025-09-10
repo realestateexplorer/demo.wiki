@@ -2165,3 +2165,45 @@ A great example is an e-commerce order processing system.
 **A:** A classic scenario is processing a sequence of related business operations that must happen in order. For example, processing events for a single customer's bank account: `DepositReceived`, `FundsCleared`, `InterestApplied`. If these messages are processed out of order, the account balance could be incorrect.
 By sending all messages for a specific account with the same `SessionId` (e.g., the `accountId`), you create a session. A consumer can then accept the session, which locks it. The consumer is guaranteed to receive all messages for that session in the order they were sent, processing them one by one before releasing the lock and moving to another session. This ensures ordered processing for related messages while still allowing parallel processing of messages from different sessions (different accounts).
 ***
+create interview questions and answers for Event Grid and Event Hub
+***
+**Framing Interview Questions**
+
+I'm starting by identifying key areas like setup, scaling, message delivery, and filtering. Next, I'll structure questions around technical comparisons, like message size limits and data retention policies, to differentiate Event Grid from Event Hubs. I'm focusing on crafting interview questions that challenge practical application of these technologies.
+
+
+**Outlining Interview Structure**
+
+I'm now building the interview structure. I'll categorize questions for different skill levels: fundamental, intermediate, and advanced. For each level, I'll touch on Event Hub's and Event Grid's core purposes, key features, and scaling implications.
+
+
+**Refining Question Framework**
+
+I'm now revising my approach. I've broken down the request into key components: audience levels, core concepts for both services, and the crucial comparison aspect. I will organize my interview questions into three levels: Fundamental, Intermediate, and Advanced. I'm focusing on "Comparison" as the opening question to gauge the candidate's understanding of key differences.
+
+
+**Defining Key Comparisons**
+
+I'm now focusing on solidifying the interview's core comparison question.  I'll start with a concise analogy to establish the fundamental difference between these services. I plan to flesh out several specific examples, outlining how the systems differ in intent, model, and scale. These concrete instances will reveal nuanced practical knowledge.
+
+
+**Defining Crucial Differences**
+
+I'm now integrating insights from the brainstorming phase. I've formulated a primary comparison question to kick off the interview. My focus is crafting a concise yet revealing analogy to clearly differentiate these services. This will then be expanded with illustrative examples demonstrating how the two systems vary in purpose, model, and scaling. This allows for assessment of nuanced practical knowledge.
+
+
+**Crafting Comparison Question**
+
+I'm now iterating on the comparison question, aiming for clarity and depth.  I'll start with a concise analogy to establish the core difference, then provide examples highlighting their contrasting intent, model, and scale. These will help assess nuanced practical knowledge.
+
+
+**Structuring the Interview Questions**
+
+I'm now putting together the interview questions. I'll ask a comparison question first to evaluate fundamental understanding. Following that, I'll structure questions for Azure Event Hubs and Event Grid, organized by skill levels. For each service, I'll include beginner, intermediate, and advanced-level questions.
+
+
+**Finalizing the Question Set**
+
+I've crafted a comprehensive interview question set. It begins with a fundamental comparison question and then delves into level-specific queries for Event Hubs and Event Grid. Each service section now includes beginner, intermediate, and advanced questions. I've also incorporated "What to look for" sections to aid interviewers and a scenario-based architectural question to evaluate overall understanding. The "E-commerce" vs. "Real-time Vehicle Tracking" comparison is included as the final challenge.
+
+
