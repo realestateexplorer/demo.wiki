@@ -3035,3 +3035,73 @@ graph TD
 
 This entire round trip—from the end of your question to the start of Alexa's answer—happens in a fraction of a second, orchestrated across a global network of microservices, each doing its specific job with incredible speed and scale.
 ***
+convert the diagram above to ascii diagram
+***
+Of course. Here is the cloud design for Amazon Alexa converted into an ASCII diagram.
+
+This diagram traces the journey of a voice command from the user's home, through the AWS cloud for processing, and back to the user.
+
+```ascii
++----------------------------------- USER'S HOME -----------------------------------+
+|                                                                                   |
+|  User: "Alexa, what's the weather?" ---> [ Echo Device ]                           |
+|                                            ^         |                           |
+|                                            |         | (1) On-Device             |
+|                                            +---------+     Wake Word Detection   |
+|                                                                                   |
++-----------------------------------------------------------------------------------+
+                                                 |
+                                                 | (2) Encrypted Audio Stream to AWS
+                                                 v
++------------------------------------ AWS CLOUD: ALEXA SERVICE -------------------------------------+
+|                                                                                                   |
+|                                  [ Ingestion & Load Balancing ]                                   |
+|                                                 |                                                 |
+|                                                 v                                                 |
+|                             [ Automatic Speech Recognition (ASR) ]                                |
+|                                                 |                                                 |
+|                                                 |  Text: "what's the weather in seattle"          |
+|                                                 v                                                 |
+|                           [ Natural Language Understanding (NLU) ]                                |
+|                                                 |                                                 |
+|                                                 |  Intent: GetWeather, Slot: {City: "Seattle"}    |
+|                                                 v                                                 |
+|                             [ Skill Dispatcher / Orchestrator ]                                   |
+|                                                 |                                                 |
+|                   +-----------------------------+-----------------------------+                   |
+|                   | (Route to First-Party Skill)            (Route to Third-Party Skill)          |
+|                   v                                                           v                   |
+|   [ Internal Weather Skill (Lambda) ]                    [ Alexa Skills Kit (ASK) ----> Developer's Lambda ]    |
+|                   |                                                           |                   |
+|                   | API Call                                                  | (e.g. "ask Uber") |
+|                   v                                                           |                   |
+|       [ External Weather Data Provider ]                                      |                   |
+|                   |                                                           |                   |
+|                   | Response: "65F, cloudy"                                   |                   |
+|                   +-----------------------------+-----------------------------+                   |
+|                                                 |                                                 |
+|                                                 v                                                 |
+|                                  [ Response Generation ]                                          |
+|                                                 |                                                 |
+|                                                 |  Text: "The weather in Seattle is..."           |
+|                                                 v                                                 |
+|                                    [ Text-to-Speech (TTS) ]                                       |
+|                                                 |                                                 |
+|                                                 |  Synthesized Audio Stream + Visual Data (APL)   |
+|                                                 v                                                 |
++---------------------------------------------------------------------------------------------------+
+                                                 |
+                                                 | (3) Response streamed back to device
+                                                 v
++----------------------------------- USER'S HOME -----------------------------------+
+|                                                                                   |
+|                                     [ Echo Device ]                               |
+|                                            |                                      |
+|                           Plays Audio & Displays Visual                           |
+|                                            |                                      |
+|                                            v                                      |
+|                             [ User Hears/Sees Response ]                          |
+|                                                                                   |
++-----------------------------------------------------------------------------------+
+```
+***
