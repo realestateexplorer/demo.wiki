@@ -1,3 +1,10 @@
+[Frank Liu](https://www.youtube.com/@FrankLiuSoftware)
+[Full Course - Learn ASP.NET Core MVC in .NET 8 | CRUD Operations | EntityFramework | MVC Tutorial](https://www.youtube.com/watch?v=BzlPrVB_DwA&t=3198s)
+
+[freeCodeCamp.org](https://www.youtube.com/@freecodecamp)
+[ASP.NET Core MVC Course for Beginners (.NET 9)](https://www.youtube.com/watch?v=RWXKysImabs)
+
+***
 what are the ways to convers MVC views to Angular app?
 ***
 Of course. Converting ASP.NET MVC views to an Angular application is a common modernization task. It's important to understand that this is not a direct, automated "conversion" but rather a **re-architecture**.
