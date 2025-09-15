@@ -4,6 +4,8 @@
 
 [freeCodeCamp.org](https://www.youtube.com/@freecodecamp)
 
+[Migration Tools and Frameworks for Your Classic ASP to Angular & .NET](https://www.migrateto.net/migration-tools-frameworks-classic-asp-angular-net/)
+
 [ASP.NET Core MVC Course for Beginners (.NET 9)](https://www.youtube.com/watch?v=RWXKysImabs)
 
 ***
