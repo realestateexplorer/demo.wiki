@@ -10,6 +10,8 @@
 
 [ASP.NET to Angular Converter](https://codingfleet.com/code-converter/asp.net/angular/)
 
+[Best way to convert an ASP.NET MVC view to Angular](https://stackoverflow.com/questions/25812455/best-way-to-convert-an-asp-net-mvc-view-to-angular)
+
 ***
 what are the ways to convers MVC views to Angular app?
 ***
