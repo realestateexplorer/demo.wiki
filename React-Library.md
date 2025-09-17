@@ -1,4 +1,8 @@
 [https://ui.shadcn.com/](https://ui.shadcn.com/)
+
+[freeCodeCamp.org](https://www.youtube.com/@freecodecamp)
+
+[React Course for Beginners w/ Tailwind CSS [2025]](https://www.youtube.com/watch?v=IJ85kCdqWao)
 ***
 explain shadcn library in React
 ***
