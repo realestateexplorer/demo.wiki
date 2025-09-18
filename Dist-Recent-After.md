@@ -1,3 +1,7 @@
+Nick Proud
+
+[How To Make A .NET Worker Services App (Fast)](https://www.youtube.com/watch?v=Mof17NZzQY4&t=325s)
+***
 explain how to rewrite existing web applications and window services to .NET 6+
 ***
 Excellent question. Rewriting applications from the older .NET Framework to modern .NET (6, 7, 8, etc.) is a common and highly beneficial task. It's more than just a version bump; it's a shift to a new, cross-platform, high-performance, and more modular framework.
