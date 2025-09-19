@@ -1,6 +1,10 @@
 Nick Proud
 
 [How To Make A .NET Worker Services App (Fast)](https://www.youtube.com/watch?v=Mof17NZzQY4&t=325s)
+
+Julio Casal
+
+[ASP.NET Core Full Course For Beginners](https://www.youtube.com/watch?v=AhAxLiGC7Pc&t=4297s)
 ***
 explain how to rewrite existing web applications and window services to .NET 6+
 ***
