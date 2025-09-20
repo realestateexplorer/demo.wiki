@@ -1276,3 +1276,5 @@ public class Program
 
 5.  **`SaveChangesAsync()`:** No changes are sent to the database until you call this method. EF Core tracks all your changes (adds, updates, deletes) and executes them as a single transaction when you save.
 ***
+Create web APIs for CRUD operations in SQL server database using Entity Framework Core to handle data in 2 tables with primary key - foreign key relationship
+***
