@@ -5,6 +5,10 @@ Nick Proud
 Julio Casal
 
 [ASP.NET Core Full Course For Beginners](https://www.youtube.com/watch?v=AhAxLiGC7Pc&t=4297s)
+
+OpenEducation
+
+[ReactJS CRUD Full Stack Application Using Asp.Net Core Web API + Entity Framework + SQL Server](https://www.youtube.com/watch?v=L7Y6g6x6ZuQ)
 ***
 explain how to rewrite existing web applications and window services to .NET 6+
 ***
