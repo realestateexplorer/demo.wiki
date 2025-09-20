@@ -1606,3 +1606,244 @@ public class Program
 
 5.  **`SaveChangesAsync()`:** No changes are sent to the database until you call this method. EF Core tracks all your changes (adds, updates, deletes) and executes them as a single transaction when you save.
 ***
+Explain use of Entity Framework core to execute stored procedures in SQL server
+***
+Of course. While LINQ-to-Entities is the primary way to interact with a database in Entity Framework Core, there are excellent reasons to execute stored procedures directly, such as:
+
+*   **Performance:** For complex operations, a pre-compiled stored procedure can be more performant than a dynamically generated EF Core query.
+*   **Security:** Granting execute permissions on a stored procedure can be more secure than giving direct table access.
+*   **Encapsulation:** Business logic can be encapsulated within the database, which is common in legacy systems or database-first architectures.
+*   **Legacy Databases:** You may need to work with an existing database that already relies heavily on stored procedures.
+
+EF Core provides several powerful and safe methods to execute stored procedures. Let's break them down.
+
+---
+
+### Step 1: Create Sample Stored Procedures in SQL Server
+
+First, let's create a few stored procedures in our `BloggingDb` database (from the previous example) to work with.
+
+```sql
+-- 1. A simple SELECT procedure to get blogs by name
+CREATE PROCEDURE dbo.usp_GetBlogsByName
+    @Name NVARCHAR(100)
+AS
+BEGIN
+    SELECT BlogId, Name, Url
+    FROM Blogs
+    WHERE Name LIKE '%' + @Name + '%';
+END
+GO
+
+-- 2. An INSERT procedure with an OUTPUT parameter to get the new ID
+CREATE PROCEDURE dbo.usp_CreateBlog
+    @Name NVARCHAR(100),
+    @Url NVARCHAR(200),
+    @NewBlogId INT OUTPUT
+AS
+BEGIN
+    INSERT INTO Blogs (Name, Url)
+    VALUES (@Name, @Url);
+
+    SET @NewBlogId = SCOPE_IDENTITY();
+END
+GO
+
+-- 3. A non-query DELETE procedure
+CREATE PROCEDURE dbo.usp_DeleteBlogById
+    @BlogId INT
+AS
+BEGIN
+    DELETE FROM Blogs WHERE BlogId = @BlogId;
+END
+GO
+```
+
+---
+
+### Step 2: Key EF Core Methods
+
+EF Core provides two primary families of methods on the `DbSet<T>` and `Database` properties of your `DbContext`.
+
+*   **`FromSqlRaw` / `FromSqlInterpolated`**: Used for queries that **return entity data** (e.g., `SELECT` statements).
+*   **`ExecuteSqlRaw` / `ExecuteSqlInterpolated`**: Used for non-query commands that **don't return entity data** (e.g., `INSERT`, `UPDATE`, `DELETE`). They return the number of rows affected.
+
+| Method Suffix | Safety | Description |
+| :--- | :--- | :--- |
+| **`...Raw()`** | **UNSAFE** | Takes a raw SQL string. You are responsible for parameterizing it to prevent SQL injection. **Avoid using with user input.** |
+| **`...Interpolated()`**| **SAFE** | Uses C# interpolated string syntax (`$""`) but **automatically creates parameterized queries**. This is the **recommended and safest** approach. |
+
+---
+
+### Method 1: Querying Data (Returning Entity Types)
+
+This is the most common scenario, where your stored procedure returns data that maps directly to one of your entity models (e.g., `Blog` or `Post`).
+
+You use `DbSet<T>.FromSqlInterpolated()` for this.
+
+**Example: Calling `usp_GetBlogsByName`**
+
+```csharp
+public async Task<List<Blog>> GetBlogsByNameAsync(string name)
+{
+    // The parameter is safely converted to a DbParameter.
+    // This is NOT vulnerable to SQL injection.
+    var blogs = await _context.Blogs
+        .FromSqlInterpolated($"EXECUTE dbo.usp_GetBlogsByName @Name = {name}")
+        .ToListAsync();
+
+    return blogs;
+}
+```
+
+**Important Rules for `FromSql...`:**
+
+1.  The query **must** return data for all properties of the entity type.
+2.  The column names in the result set **must** match the column names that the properties are mapped to.
+3.  The SQL query must be composable, meaning you can add LINQ operators after it (like `Where`, `OrderBy`, `ToListAsync`).
+
+**Example of composing with LINQ:**
+```csharp
+public async Task<List<Blog>> GetBlogsByNameOrderedAsync(string name)
+{
+    var blogs = await _context.Blogs
+        .FromSqlInterpolated($"EXECUTE dbo.usp_GetBlogsByName @Name = {name}")
+        .OrderBy(b => b.Url) // LINQ operator composed on the server
+        .ToListAsync();
+
+    return blogs;
+}
+```
+EF Core is smart enough to generate a single query that executes the stored procedure and then orders the results on the database server.
+
+---
+
+### Method 2: Executing Non-Query Commands
+
+When your stored procedure performs an `INSERT`, `UPDATE`, or `DELETE` and doesn't return a result set, you use `Database.ExecuteSqlInterpolatedAsync()`.
+
+**Example: Calling `usp_DeleteBlogById`**
+
+```csharp
+public async Task<int> DeleteBlogByIdAsync(int blogId)
+{
+    // Returns the number of rows affected by the command.
+    int rowsAffected = await _context.Database
+        .ExecuteSqlInterpolatedAsync($"EXECUTE dbo.usp_DeleteBlogById @BlogId = {blogId}");
+
+    return rowsAffected;
+}
+```
+
+**Warning: Do NOT use `ExecuteSqlRaw` with concatenated strings!**
+```csharp
+// DANGEROUS - VULNERABLE TO SQL INJECTION
+string userInput = "1; DROP TABLE Blogs; --";
+await _context.Database.ExecuteSqlRawAsync($"EXECUTE dbo.usp_DeleteBlogById @BlogId = {userInput}"); 
+```
+The `Interpolated` version prevents this by parameterizing the input.
+
+---
+
+### Method 3: Handling Output Parameters
+
+This is a common requirement for `INSERT` procedures where you want to get the newly generated primary key.
+
+To do this, you need to build a `SqlParameter` object manually.
+
+**Example: Calling `usp_CreateBlog`**
+
+```csharp
+using Microsoft.Data.SqlClient; // You need this for SqlParameter
+using System.Data;             // You need this for ParameterDirection
+
+public async Task<int> CreateBlogAsync(string name, string url)
+{
+    // 1. Create a SqlParameter for the output parameter.
+    var newBlogIdParam = new SqlParameter
+    {
+        ParameterName = "@NewBlogId",
+        SqlDbType = SqlDbType.Int,
+        Direction = ParameterDirection.Output, // Specify it as an output parameter
+    };
+
+    // 2. Execute the stored procedure.
+    // Use ExecuteSqlRawAsync here because Interpolated doesn't easily support output params.
+    // It's safe because we are explicitly using SqlParameter for all inputs.
+    await _context.Database.ExecuteSqlRawAsync(
+        "EXECUTE dbo.usp_CreateBlog @Name = {0}, @Url = {1}, @NewBlogId = {2} OUTPUT",
+        name,
+        url,
+        newBlogIdParam);
+
+    // 3. Read the value from the output parameter after execution.
+    int newId = (int)newBlogIdParam.Value;
+
+    return newId;
+}
+```
+
+### Summary and Best Practices
+
+| Scenario | Recommended Method | Example |
+| :--- | :--- | :--- |
+| **SELECT** query returning a full entity. | `DbSet<T>.FromSqlInterpolatedAsync()` | `_context.Blogs.FromSqlInterpolated(...)` |
+| **INSERT**, **UPDATE**, **DELETE** command. | `Database.ExecuteSqlInterpolatedAsync()`| `_context.Database.ExecuteSqlInterpolated(...)` |
+| Procedure with **OUTPUT parameters**. | `Database.ExecuteSqlRawAsync()` with `SqlParameter` objects | `_context.Database.ExecuteSqlRawAsync("...", param1, outParam)` |
+| Procedure returning a custom (non-entity) type. | Create a keyless entity type in your `DbContext` and query it with `FromSqlInterpolated`. | See below. |
+
+---
+
+### Bonus: Handling Projections (Non-Entity Types)
+
+What if your stored procedure returns a custom shape of data that doesn't match any of your entities?
+
+**1. The Stored Procedure**
+```sql
+CREATE PROCEDURE dbo.usp_GetBlogStatistics
+AS
+BEGIN
+    SELECT b.Name, COUNT(p.PostId) AS PostCount
+    FROM Blogs b
+    LEFT JOIN Posts p ON b.BlogId = p.BlogId
+    GROUP BY b.Name
+END
+GO
+```
+
+**2. The Model for the Result**
+Create a simple C# class to hold the results.
+```csharp
+public class BlogStatistic
+{
+    public string Name { get; set; }
+    public int PostCount { get; set; }
+}
+```
+
+**3. Configure it as a "Keyless Entity" in your DbContext**
+```csharp
+// In your BloggingContext.cs
+public DbSet<BlogStatistic> BlogStatistics { get; set; }
+
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    // ... other configurations ...
+    
+    // Configure BlogStatistic as a keyless entity type that will be populated by a stored procedure
+    modelBuilder.Entity<BlogStatistic>().HasNoKey().ToView(null);
+}
+```
+`ToView(null)` tells EF Core that this isn't backed by a real table or view but will be used for ad-hoc queries.
+
+**4. Execute the Query**
+```csharp
+public async Task<List<BlogStatistic>> GetBlogStatisticsAsync()
+{
+    return await _context.BlogStatistics
+        .FromSqlRaw("EXECUTE dbo.usp_GetBlogStatistics")
+        .ToListAsync();
+}
+```
+This provides a clean, strongly-typed way to handle results from any stored procedure.
+***
