@@ -9,6 +9,14 @@ Julio Casal
 OpenEducation
 
 [ReactJS CRUD Full Stack Application Using Asp.Net Core Web API + Entity Framework + SQL Server](https://www.youtube.com/watch?v=L7Y6g6x6ZuQ)
+***
+github with the C# code for .Net core API implementation of CRUD operations on SQL server and React fronten
+***
+Here are some examples of such repositories:
+[mfkimbell/react-movie-database: ](https://www.google.com/search?cs=0&sca_esv=bcf121094a44e43b&q=mfkimbell%2Freact-movie-database&sa=X&ved=2ahUKEwjY_ILpt-iPAxUQN94AHX6gEI8QxccNegQIFhAD&mstk=AUtExfCyMvLw6WJTmq6uRg6XHtoiIITvsBvz1tYI3t2mVmpaZgLLdAe3S5gPsE3MxIPWo9vghobwm_7HFozNEDv6l4YMZMq-3mTxAR36Sl1fVi18m0vqO4aYv4I_SAgBmIogrD8&csui=3)This project features a Dockerized C# program connecting to Microsoft SQL Server using .NET Entity Framework Core. It manipulates movie data and displays it in a ReactJS GUI with pagination, sorting, and CRUD operations. 
+[kubus765/react-crud-app: ](https://www.google.com/search?cs=0&sca_esv=bcf121094a44e43b&q=kubus765%2Freact-crud-app&sa=X&ved=2ahUKEwjY_ILpt-iPAxUQN94AHX6gEI8QxccNegQIDhAD&mstk=AUtExfCyMvLw6WJTmq6uRg6XHtoiIITvsBvz1tYI3t2mVmpaZgLLdAe3S5gPsE3MxIPWo9vghobwm_7HFozNEDv6l4YMZMq-3mTxAR36Sl1fVi18m0vqO4aYv4I_SAgBmIogrD8&csui=3)This repository showcases a contact management system with a React.js frontend, [ASP.NET](https://dotnet.microsoft.com/en-us/apps/aspnet) Core backend, and SQL Server database. It uses Axios for HTTP requests, Bootstrap for styling, and Entity Framework for database operations.
+[rush1dan/react-dotnet-CRUD: ](https://www.google.com/search?cs=0&sca_esv=bcf121094a44e43b&q=rush1dan%2Freact-dotnet-CRUD&sa=X&ved=2ahUKEwjY_ILpt-iPAxUQN94AHX6gEI8QxccNegQIExAD&mstk=AUtExfCyMvLw6WJTmq6uRg6XHtoiIITvsBvz1tYI3t2mVmpaZgLLdAe3S5gPsE3MxIPWo9vghobwm_7HFozNEDv6l4YMZMq-3mTxAR36Sl1fVi18m0vqO4aYv4I_SAgBmIogrD8&csui=3)This project demonstrates a simple student database application with CRUD operations implemented on the backend using .NET Core Web API and a PostgreSQL cloud database (Supabase), and a frontend built with React, JavaScript, and plain CSS.
+[aenon0/ASPNET-REST-API-with-StoredProcedures: ](https://www.google.com/search?cs=0&sca_esv=bcf121094a44e43b&q=aenon0%2FASPNET-REST-API-with-StoredProcedures&sa=X&ved=2ahUKEwjY_ILpt-iPAxUQN94AHX6gEI8QxccNegQIEBAD&mstk=AUtExfCyMvLw6WJTmq6uRg6XHtoiIITvsBvz1tYI3t2mVmpaZgLLdAe3S5gPsE3MxIPWo9vghobwm_7HFozNEDv6l4YMZMq-3mTxAR36Sl1fVi18m0vqO4aYv4I_SAgBmIogrD8&csui=3)This project focuses on creating a RESTful API using [ASP.NET](https://dotnet.microsoft.com/en-us/apps/aspnet) Web API that performs CRUD operations by interfacing with a SQL Server database through stored procedures.
 
 ***
 provide a list of repositories with the C# code for .Net core API implementation of CRUD operations on SQL server and React front end
