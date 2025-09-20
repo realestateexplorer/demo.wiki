@@ -9,6 +9,122 @@ Julio Casal
 OpenEducation
 
 [ReactJS CRUD Full Stack Application Using Asp.Net Core Web API + Entity Framework + SQL Server](https://www.youtube.com/watch?v=L7Y6g6x6ZuQ)
+
+***
+provide a list of repositories with the C# code for .Net core API implementation of CRUD operations on SQL server and React front end
+***
+Of course! Here is a curated list of GitHub repositories that demonstrate the implementation of a .NET Core (or modern .NET) Web API for CRUD operations on a SQL Server database, paired with a React front end.
+
+The list is categorized into:
+1.  **Comprehensive Boilerplates & Starter Kits:** For starting new projects with batteries included.
+2.  **Tutorial-Driven Repositories:** Excellent for learning as they are often accompanied by a blog post or video series.
+3.  **Specific, Well-Structured Examples:** Clear, focused projects that are great for referencing a specific implementation.
+
+---
+
+### 1. Comprehensive Boilerplates & Starter Kits
+
+These are feature-rich templates designed to be a solid foundation for new, real-world applications. They often include authentication, logging, and other best practices out of the box.
+
+#### a) Clean Architecture Solution Template by Jason Taylor
+This is one of the most popular and highly-regarded templates in the .NET ecosystem. While it's more than just a simple CRUD app, it provides a fantastic, production-ready example of the requested stack.
+
+*   **Repository:** [**jasontaylordev/CleanArchitecture**](https://github.com/jasontaylordev/CleanArchitecture)
+*   **Key Features:**
+    *   **Backend:** ASP.NET Core Web API using Clean Architecture principles.
+    *   **Database:** Entity Framework Core, pre-configured for SQL Server (and easily switchable).
+    *   **Frontend:** Includes options for React, Angular, and Vue. The React client is built with Create React App.
+    *   **Functionality:** Demonstrates CRUD, authentication (JWT), authorization, validation, and more.
+    *   **Why it's great:** It teaches you best practices for building scalable and maintainable applications. It's an excellent learning resource and a powerful starting point.
+
+#### b) ASP.NET Core and React Boilerplate by Jason Green
+This is a more focused boilerplate that provides a great starting point with modern tooling.
+
+*   **Repository:** [**JasonGT/aspnetcore-react-boilerplate**](https://github.com/JasonGT/aspnetcore-react-boilerplate)
+*   **Key Features:**
+    *   **Backend:** ASP.NET Core with features like MediatR for implementing CQRS (Command Query Responsibility Segregation).
+    *   **Database:** Entity Framework Core with SQL Server.
+    *   **Frontend:** A clean React SPA client.
+    *   **Functionality:** Includes authentication using IdentityServer4 (though you might need to update this to a newer identity solution), demonstrating a secure connection between front end and back end.
+    *   **Why it's great:** A very solid, opinionated starter kit that saves a lot of setup time.
+
+---
+
+### 2. Tutorial-Driven Repositories
+
+These repositories are the source code for detailed tutorials, making them perfect for understanding the "why" behind the code.
+
+#### a) Employee Management App (Code-Maze Tutorial)
+Code-Maze provides high-quality, step-by-step tutorials on .NET. This repository is for their series on building a full-stack app.
+
+*   **Repository:** [**Code-Maze/react-aspnetcore-crud**](https://github.com/Code-Maze/react-aspnetcore-crud)
+*   **Accompanying Tutorial:** [Building a React App with ASP.NET Core](https://code-maze.com/react-aspnet-core-series/)
+*   **Key Features:**
+    *   **Backend:** A straightforward ASP.NET Core Web API.
+    *   **Database:** Entity Framework Core with code-first migrations for SQL Server.
+    *   **Frontend:** A React application demonstrating how to fetch data, display it in a table, and manage forms for creating and updating entities.
+    *   **Functionality:** Classic CRUD operations for an "Employee" entity.
+    *   **Why it's great:** The code is directly tied to a detailed, well-written tutorial series, making it exceptionally easy to follow and learn from.
+
+#### b) .NET Core, React & SQL Server (Les Jackson Tutorial)
+This repository is from a popular Udemy course and YouTube series by Les Jackson, focusing on building a full-stack application from scratch.
+
+*   **Repository:** [**TryCatchLearn/React-ASP.NET-Core-eCommerce-App**](https://github.com/TryCatchLearn/React-ASP.NET-Core-eCommerce-App) (This is for his eCommerce app, which is a large CRUD example).
+*   **Accompanying Content:** Search for "Les Jackson .NET Core React" on YouTube or Udemy.
+*   **Key Features:**
+    *   **Backend:** .NET 6 Web API.
+    *   **Database:** EF Core with SQL Server, including data seeding.
+    *   **Frontend:** React with TypeScript, Redux for state management, and React Router.
+    *   **Functionality:** A full-featured eCommerce store, which is essentially a complex set of CRUD operations on products, orders, etc.
+    *   **Why it's great:** A very practical, real-world example that goes beyond a simple to-do list.
+
+---
+
+### 3. Specific, Well-Structured Examples
+
+These are complete, standalone projects that serve as a clean reference.
+
+#### a) .NET 6 Web API and React CRUD
+A clear and concise example that is easy to clone and run. It's not a boilerplate, just a direct implementation.
+
+*   **Repository:** [**cagriozay/DotNet-6-React-CRUD-App**](https://github.com/cagriozay/DotNet-6-React-CRUD-App)
+*   **Key Features:**
+    *   **Backend:** .NET 6 Minimal API or standard Web API controller structure.
+    *   **Database:** EF Core with a simple model and database context for SQL Server.
+    *   **Frontend:** A functional React UI with components for displaying a list of items, and forms for adding/editing them. Uses `axios` for API calls.
+    *   **Functionality:** Pure CRUD on a single entity. No extra fluff.
+    *   **Why it's great:** It's a perfect reference for when you just want to see the core mechanics without the complexity of a large framework.
+
+#### b) The Official .NET + React Template
+This is the template you get when you run `dotnet new react` from the command line. While very basic, it's the official starting point from Microsoft.
+
+*   **How to get it:** You don't need to clone it; you can generate it yourself with the .NET SDK installed.
+    ```bash
+    dotnet new react -o MyReactApp
+    cd MyReactApp
+    ```
+*   **Key Features:**
+    *   **Backend:** An ASP.NET Core project configured to serve a React app as its front end. It includes a sample `WeatherForecastController`.
+    *   **Database:** It does not include a database connection by default, but it's the perfect blank slate to add Entity Framework Core and a SQL Server connection to.
+    *   **Frontend:** A basic Create React App template.
+    *   **Why it's great:** It’s the most "vanilla" and official way to start. It handles the project setup for running both the .NET backend and the React development server concurrently. You can build your CRUD functionality on top of this solid foundation.
+
+### Key Concepts to Look For in These Repositories
+
+When you explore these projects, pay attention to the following patterns and technologies:
+
+*   **Backend (C# / .NET Core):**
+    *   **Entity Framework Core:** For Object-Relational Mapping (ORM) to interact with the SQL Server database. Look for the `DbContext` and model classes.
+    *   **Repository Pattern / Service Layer:** To abstract the data access logic from the API controllers.
+    *   **DTOs (Data Transfer Objects):** To shape the data sent between the API and the React client.
+    *   **AutoMapper:** A popular library to map between your database entities and DTOs.
+    *   **CORS (Cross-Origin Resource Sharing):** Configuration in `Program.cs` or `Startup.cs` to allow the React app (on a different port) to call the API.
+*   **Frontend (React):**
+    *   **`axios` or `fetch` API:** For making HTTP requests to the .NET backend.
+    *   **React Hooks (`useState`, `useEffect`):** For managing component state and side effects (like fetching data).
+    *   **React Router:** For handling client-side navigation.
+    *   **Component Structure:** How the UI is broken down into reusable components for lists, items, forms, etc.
+
 ***
 explain how to rewrite existing web applications and window services to .NET 6+
 ***
