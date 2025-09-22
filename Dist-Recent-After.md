@@ -16,6 +16,10 @@ OpenEducation
 
 [https://github.com/mgkshavinda/reactjs-aspnet-core-web-api-crud](https://github.com/mgkshavinda/reactjs-aspnet-core-web-api-crud)
 
+[freeCodeCamp.org](https://www.youtube.com/@freecodecamp)
+
+[React Course for Beginners w/ Tailwind CSS [2025]](https://www.youtube.com/watch?v=IJ85kCdqWao)
+
 [JavaScript Mastery](https://www.youtube.com/@javascriptmastery)
 
 [React JS 19 Full Course 2025 | Build an App and Master React in 2 Hours](https://www.youtube.com/watch?v=dCLhUialKPQ&t=4932s)
