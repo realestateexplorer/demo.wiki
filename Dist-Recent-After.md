@@ -15,6 +15,10 @@ OpenEducation
 [Fullstack application with .net core and react js | dotnet project for beginners](https://www.youtube.com/watch?v=qcczkv-Hz5c)
 
 [https://github.com/mgkshavinda/reactjs-aspnet-core-web-api-crud](https://github.com/mgkshavinda/reactjs-aspnet-core-web-api-crud)
+
+[JavaScript Mastery](https://www.youtube.com/@javascriptmastery)
+
+[React JS 19 Full Course 2025 | Build an App and Master React in 2 Hours](https://www.youtube.com/watch?v=dCLhUialKPQ&t=4932s)
 ***
 github with the C# code for .Net core API implementation of CRUD operations on SQL server and React fronten
 ***
