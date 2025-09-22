@@ -19,6 +19,11 @@ OpenEducation
 [JavaScript Mastery](https://www.youtube.com/@javascriptmastery)
 
 [React JS 19 Full Course 2025 | Build an App and Master React in 2 Hours](https://www.youtube.com/watch?v=dCLhUialKPQ&t=4932s)
+
+[Bro Code](https://www.youtube.com/@BroCodez)
+
+[React Full Course for free ⚛️ (2024)](https://www.youtube.com/watch?v=CgkZ7MvWUAA&t=42s)
+
 ***
 github with the C# code for .Net core API implementation of CRUD operations on SQL server and React fronten
 ***
