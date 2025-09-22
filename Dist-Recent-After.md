@@ -13,6 +13,8 @@ OpenEducation
 [Ravindra Devrani](https://www.youtube.com/@ravindradevrani)
 
 [Fullstack application with .net core and react js | dotnet project for beginners](https://www.youtube.com/watch?v=qcczkv-Hz5c)
+
+[https://github.com/mgkshavinda/reactjs-aspnet-core-web-api-crud](https://github.com/mgkshavinda/reactjs-aspnet-core-web-api-crud)
 ***
 github with the C# code for .Net core API implementation of CRUD operations on SQL server and React fronten
 ***
