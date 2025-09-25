@@ -10,6 +10,10 @@ OpenEducation
 
 [ReactJS CRUD Full Stack Application Using Asp.Net Core Web API + Entity Framework + SQL Server](https://www.youtube.com/watch?v=L7Y6g6x6ZuQ)
 
+[Sameer Saini](https://www.youtube.com/@SameerSaini)
+
+[ASP.NET Core Web API and Entity Framework Core - Full Course Including CRUD](https://www.youtube.com/watch?v=e1hpjbClopA)
+
 [Ravindra Devrani](https://www.youtube.com/@ravindradevrani)
 
 [Fullstack application with .net core and react js | dotnet project for beginners](https://www.youtube.com/watch?v=qcczkv-Hz5c)
