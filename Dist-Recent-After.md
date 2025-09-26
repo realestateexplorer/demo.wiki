@@ -14,6 +14,10 @@ OpenEducation
 
 [ASP.NET Core Web API and Entity Framework Core - Full Course Including CRUD](https://www.youtube.com/watch?v=e1hpjbClopA)
 
+[Patrick God](https://www.youtube.com/@PatrickGod)
+
+[.NET 9 Web API & Entity Framework 🚀 Full Course: CRUD, Code-First Migrations & SQL Server](https://www.youtube.com/watch?v=AKjG2tjI07U&t=1807s)
+
 [Ravindra Devrani](https://www.youtube.com/@ravindradevrani)
 
 [Fullstack application with .net core and react js | dotnet project for beginners](https://www.youtube.com/watch?v=qcczkv-Hz5c)
