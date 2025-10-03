@@ -3268,3 +3268,500 @@ Navigate to `http://localhost:5173` (or whatever port Vite is using) in your bro
 *   **State Management**: For more complex state, consider using Zustand, Redux Toolkit, or React Context.
 *   **Dark Mode**: Implement a theme toggle to switch between light and dark modes. Shadcn is already set up for this
 ***
+write code for react shadcn project for a product data table
+***
+Of course! Building a powerful, interactive data table is a perfect use case for `shadcn/ui` combined with the headless logic of **TanStack Table**.
+
+This guide will walk you through creating a feature-rich `ProductsDataTable` component that includes:
+
+*   **Sorting** by columns.
+*   **Filtering** by product name.
+*   **Row Selection** with checkboxes.
+*   **Pagination** to handle large datasets.
+*   **Row Actions** (Edit, Delete) in a dropdown menu.
+*   **Confirmation Dialog** for the delete action.
+
+### Preview
+
+Here's a preview of the final product data table we'll build:
+
+
+
+---
+
+### Step 1: Install Dependencies
+
+We need the core library that powers the table's logic, **TanStack Table**.
+
+```bash
+npm install @tanstack/react-table
+```
+
+### Step 2: Add Required `shadcn/ui` Components
+
+Ensure you have all the necessary `shadcn/ui` components for this table.
+
+```bash
+npx shadcn-ui@latest add table dropdown-menu button checkbox input badge dialog alert-dialog
+```
+*Note: We'll use `AlertDialog` for the delete confirmation as it's semantically more appropriate.*
+
+### Step 3: Create the Component File
+
+For better organization, create a new folder `src/components/products` and a new file inside it.
+
+```
+src/
+└── components/
+    └── products/
+        └── ProductsDataTable.tsx
+```
+
+---
+
+### Step 4: The Code for `ProductsDataTable.tsx`
+
+This is a comprehensive file that includes the type definitions, mock data, column configuration, and the main table component.
+
+Copy and paste the entire code block below into `src/components/products/ProductsDataTable.tsx`.
+
+```tsx
+"use client"; // Required for state and interactions
+
+import * as React from "react";
+import {
+  ColumnDef,
+  ColumnFiltersState,
+  SortingState,
+  VisibilityState,
+  flexRender,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
+import { ArrowUpDown, MoreHorizontal, PlusCircle } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+
+
+// --- 1. DEFINE DATA STRUCTURE AND MOCK DATA ---
+
+// This type is used to define the shape of our data.
+export type Product = {
+  id: string;
+  name: string;
+  status: "in stock" | "out of stock" | "low stock";
+  price: number;
+  stock: number;
+  createdAt: string;
+};
+
+// Mock data for the table
+const data: Product[] = [
+  { id: "prod-001", name: "GigaWidget", status: "in stock", price: 199.99, stock: 120, createdAt: "2023-10-01" },
+  { id: "prod-002", name: "MegaSprocket", status: "low stock", price: 249.50, stock: 15, createdAt: "2023-10-05" },
+  { id: "prod-003", name: "UltraGear", status: "out of stock", price: 79.00, stock: 0, createdAt: "2023-10-12" },
+  { id: "prod-004", name: "NanoDrone", status: "in stock", price: 399.00, stock: 50, createdAt: "2023-11-01" },
+  { id: "prod-005", name: "QuantumLeap", status: "in stock", price: 1200.00, stock: 30, createdAt: "2023-11-15" },
+  { id: "prod-006", name: "HyperFlux Capacitor", status: "low stock", price: 899.99, stock: 5, createdAt: "2023-12-20" },
+];
+
+
+export function ProductsDataTable() {
+  // --- 2. MANAGE COMPONENT STATE ---
+  const [products, setProducts] = React.useState<Product[]>(data);
+  const [sorting, setSorting] = React.useState<SortingState>([]);
+  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
+  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
+  const [rowSelection, setRowSelection] = React.useState({});
+
+  // State for the delete confirmation dialog
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
+  const [productToDelete, setProductToDelete] = React.useState<Product | null>(null);
+
+  // --- 3. DEFINE TABLE COLUMNS ---
+  const columns: ColumnDef<Product>[] = [
+    // Checkbox column for row selection
+    {
+      id: "select",
+      header: ({ table }) => (
+        <Checkbox
+          checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && "indeterminate")}
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="Select all"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(value) => row.toggleSelected(!!value)}
+          aria-label="Select row"
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+    },
+    // Product Name column with sorting
+    {
+      accessorKey: "name",
+      header: ({ column }) => (
+        <Button
+          variant="ghost"
+          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+        >
+          Product Name
+          <ArrowUpDown className="ml-2 h-4 w-4" />
+        </Button>
+      ),
+      cell: ({ row }) => <div className="font-medium">{row.getValue("name")}</div>,
+    },
+    // Status column with Badge
+    {
+      accessorKey: "status",
+      header: "Status",
+      cell: ({ row }) => {
+        const status = row.getValue("status") as string;
+        const variant = status === "in stock" ? "secondary" : status === "low stock" ? "default" : "destructive";
+        return <Badge variant={variant} className="capitalize">{status}</Badge>;
+      },
+    },
+    // Price column with sorting and currency formatting
+    {
+      accessorKey: "price",
+      header: ({ column }) => (
+        <div className="text-right">
+            <Button
+                variant="ghost"
+                onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+            >
+                Price
+                <ArrowUpDown className="ml-2 h-4 w-4" />
+            </Button>
+        </div>
+      ),
+      cell: ({ row }) => {
+        const amount = parseFloat(row.getValue("price"));
+        const formatted = new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: "USD",
+        }).format(amount);
+        return <div className="text-right font-medium">{formatted}</div>;
+      },
+    },
+    // Stock column
+    {
+      accessorKey: "stock",
+      header: () => <div className="text-right">Stock</div>,
+      cell: ({ row }) => <div className="text-right">{row.getValue("stock")}</div>
+    },
+    // Actions column with a dropdown menu
+    {
+      id: "actions",
+      cell: ({ row }) => {
+        const product = row.original;
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="h-8 w-8 p-0">
+                <span className="sr-only">Open menu</span>
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => navigator.clipboard.writeText(product.id)}>
+                Copy product ID
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem>Edit Product</DropdownMenuItem>
+              <DropdownMenuItem
+                className="text-red-600"
+                onClick={() => {
+                  setProductToDelete(product);
+                  setIsDeleteDialogOpen(true);
+                }}
+              >
+                Delete Product
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      },
+    },
+  ];
+
+  // --- 4. INITIALIZE THE TABLE INSTANCE ---
+  const table = useReactTable({
+    data: products,
+    columns,
+    onSortingChange: setSorting,
+    onColumnFiltersChange: setColumnFilters,
+    getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    onColumnVisibilityChange: setColumnVisibility,
+    onRowSelectionChange: setRowSelection,
+    state: {
+      sorting,
+      columnFilters,
+      columnVisibility,
+      rowSelection,
+    },
+  });
+
+  // --- 5. DELETE HANDLER ---
+  const handleDeleteProduct = () => {
+    if (productToDelete) {
+      setProducts(products.filter(p => p.id !== productToDelete.id));
+      setProductToDelete(null);
+      setIsDeleteDialogOpen(false);
+    }
+  };
+
+  // --- 6. RENDER THE COMPONENT ---
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Products</CardTitle>
+        <CardDescription>Manage your products and view their sales performance.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="w-full">
+            {/* Toolbar: Filter input and Add button */}
+            <div className="flex items-center justify-between py-4">
+                <Input
+                placeholder="Filter products by name..."
+                value={(table.getColumn("name")?.getFilterValue() as string) ?? ""}
+                onChange={(event) =>
+                    table.getColumn("name")?.setFilterValue(event.target.value)
+                }
+                className="max-w-sm"
+                />
+                 <Button>
+                    <PlusCircle className="mr-2 h-4 w-4" /> Add Product
+                </Button>
+            </div>
+            
+            {/* Table */}
+            <div className="rounded-md border">
+                <Table>
+                <TableHeader>
+                    {table.getHeaderGroups().map((headerGroup) => (
+                    <TableRow key={headerGroup.id}>
+                        {headerGroup.headers.map((header) => (
+                        <TableHead key={header.id}>
+                            {header.isPlaceholder
+                            ? null
+                            : flexRender(
+                                header.column.columnDef.header,
+                                header.getContext()
+                                )}
+                        </TableHead>
+                        ))}
+                    </TableRow>
+                    ))}
+                </TableHeader>
+                <TableBody>
+                    {table.getRowModel().rows?.length ? (
+                    table.getRowModel().rows.map((row) => (
+                        <TableRow
+                        key={row.id}
+                        data-state={row.getIsSelected() && "selected"}
+                        >
+                        {row.getVisibleCells().map((cell) => (
+                            <TableCell key={cell.id}>
+                            {flexRender(
+                                cell.column.columnDef.cell,
+                                cell.getContext()
+                            )}
+                            </TableCell>
+                        ))}
+                        </TableRow>
+                    ))
+                    ) : (
+                    <TableRow>
+                        <TableCell
+                        colSpan={columns.length}
+                        className="h-24 text-center"
+                        >
+                        No results.
+                        </TableCell>
+                    </TableRow>
+                    )}
+                </TableBody>
+                </Table>
+            </div>
+
+            {/* Pagination */}
+            <div className="flex items-center justify-end space-x-2 py-4">
+                <div className="flex-1 text-sm text-muted-foreground">
+                {table.getFilteredSelectedRowModel().rows.length} of{" "}
+                {table.getFilteredRowModel().rows.length} row(s) selected.
+                </div>
+                <div className="space-x-2">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => table.previousPage()}
+                    disabled={!table.getCanPreviousPage()}
+                >
+                    Previous
+                </Button>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => table.nextPage()}
+                    disabled={!table.getCanNextPage()}
+                >
+                    Next
+                </Button>
+                </div>
+            </div>
+        </div>
+      </CardContent>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the product
+              "{productToDelete?.name}" from our servers.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setProductToDelete(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteProduct}>Continue</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Card>
+  );
+}
+```
+
+---
+
+### Step 5: Integrate into the Dashboard
+
+Now, let's replace the simple `DataTable` from the previous example with our new `ProductsDataTable`.
+
+Open `src/components/dashboard/DashboardPage.tsx` and make the following changes:
+
+1.  **Import** the new `ProductsDataTable` component.
+2.  **Replace** the old `<DataTable />` component with `<ProductsDataTable />`.
+
+```tsx
+// src/components/dashboard/DashboardPage.tsx
+
+import {
+  DollarSign,
+  Users,
+  CreditCard,
+  Activity,
+} from "lucide-react";
+
+import { Header } from "./Header";
+import { StatCard } from "./StatCard";
+import { OverviewChart } from "./OverviewChart";
+import { RecentSales } from "./RecentSales";
+// import { DataTable } from "./DataTable"; // <-- REMOVE THIS
+import { ProductsDataTable } from "@/components/products/ProductsDataTable"; // <-- ADD THIS
+
+export function DashboardPage() {
+  return (
+    <div className="flex flex-col">
+      <Header />
+      <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-8">
+        <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
+          <StatCard
+            title="Total Revenue"
+            value="$45,231.89"
+            icon={DollarSign}
+            description="+20.1% from last month"
+          />
+          <StatCard
+            title="Subscriptions"
+            value="+2350"
+            icon={Users}
+            description="+180.1% from last month"
+          />
+          <StatCard
+            title="Sales"
+            value="+12,234"
+            icon={CreditCard}
+            description="+19% from last month"
+          />
+          <StatCard
+            title="Active Now"
+            value="+573"
+            icon={Activity}
+            description="+201 since last hour"
+          />
+        </div>
+        <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
+            <OverviewChart />
+            <RecentSales />
+        </div>
+        <div className="grid gap-4 md:gap-8">
+          {/* <DataTable /> */} {/* <-- REPLACE THIS */}
+          <ProductsDataTable /> {/* <-- WITH THIS */}
+        </div>
+      </main>
+    </div>
+  );
+}
+```
+
+You can now safely delete the old `src/components/dashboard/DataTable.tsx` file.
+
+### Step 6: Run Your Application
+
+Start your development server if it's not already running.
+
+```bash
+npm run dev
+```
+
+Visit your dashboard in the browser. You should now see the fully interactive and beautifully styled product data table, ready to be connected to a real API.
+***
