@@ -2640,3 +2640,631 @@ The `.AddGoogle()` extension method is pre-configured to handle the default call
     *   **Cause:** You configured your .NET app but forgot to tell the OAuth provider (Google, GitHub, etc.) what your URI is.
     *   **Solution:** Go to the developer dashboard for the provider and add `https://localhost:[YourPort]/signin-[scheme]` to the list of authorized redirect URIs.
 ***
+write code for react shadcn project for a product dashboard
+***
+Of course! Here is a comprehensive guide to building a modern, responsive Product Dashboard using React, Vite, and **shadcn/ui**.
+
+This dashboard will include:
+*   A collapsible sidebar for navigation.
+*   A header with a search bar and user profile dropdown.
+*   Statistic cards for key metrics (KPIs).
+*   A sales overview chart.
+*   A data table showing recent orders.
+*   A responsive layout that works on mobile and desktop.
+
+### Preview
+
+Here's what we're building:
+
+**Desktop View:**
+
+
+**Mobile View (with sidebar collapsed):**
+
+
+---
+
+### Step 1: Project Setup (Vite + React + TypeScript)
+
+If you don't have a project, create one with Vite. It's fast and easy.
+
+```bash
+# Using npm
+npm create vite@latest my-dashboard -- --template react-ts
+
+# Using yarn
+yarn create vite my-dashboard --template react-ts
+
+# Navigate into your new project
+cd my-dashboard
+```
+
+### Step 2: Initialize shadcn/ui
+
+Now, let's add `shadcn/ui` to the project.
+
+```bash
+# Run the shadcn-ui init command
+npx shadcn-ui@latest init
+```
+
+You'll be asked a few configuration questions. Here are some good defaults:
+
+```
+Would you like to use TypeScript (recommended)? › yes
+Which style would you like to use? › Default
+Which color would you like to use as base color? › Slate
+Where is your global CSS file? › src/index.css
+Do you want to use CSS variables for colors? › yes
+Where is your tailwind.config.js located? › tailwind.config.js
+Configure the import alias for components: › @/components
+Configure the import alias for utils: › @/lib/utils
+Are you using React Server Components? › no
+```
+
+### Step 3: Install Required Components & Libraries
+
+We'll need several `shadcn/ui` components, plus libraries for charts and icons.
+
+```bash
+# Install shadcn/ui components
+npx shadcn-ui@latest add button card input dropdown-menu avatar table badge
+
+# Install libraries for charts and icons
+npm install recharts lucide-react
+```
+
+### Step 4: Project Structure
+
+Create the following file structure inside your `src/` directory for better organization.
+
+```
+src/
+├── components/
+│   ├── dashboard/
+│   │   ├── DashboardPage.tsx
+│   │   ├── Header.tsx
+│   │   ├── OverviewChart.tsx
+│   │   ├── RecentSales.tsx
+│   │   ├── StatCard.tsx
+│   │   └── DataTable.tsx
+│   └── layout/
+│       └── Sidebar.tsx
+├── App.tsx
+└── index.css
+```
+*(You can delete the default `App.css` and `assets` folder if you wish)*
+
+---
+
+### Step 5: The Code
+
+Let's write the code for each component.
+
+#### `src/index.css`
+
+Update your global CSS file to set the base font and some theme variables.
+
+```css
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+    --primary: 222.2 47.4% 11.2%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 222.2 84% 4.9%;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 210 40% 98%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 212.7 26.8% 83.9%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+```
+
+#### `src/components/layout/Sidebar.tsx`
+
+This component is the main navigation on the left.
+
+```tsx
+import {
+  Bell,
+  Home,
+  LineChart,
+  Package,
+  Package2,
+  ShoppingCart,
+  Users,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+export function Sidebar() {
+  const navLinks = [
+    { label: "Dashboard", icon: Home },
+    { label: "Orders", icon: ShoppingCart, badge: 6 },
+    { label: "Products", icon: Package },
+    { label: "Customers", icon: Users },
+    { label: "Analytics", icon: LineChart },
+  ];
+
+  return (
+    <div className="hidden border-r bg-muted/40 md:block">
+      <div className="flex h-full max-h-screen flex-col gap-2">
+        <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
+          <a href="/" className="flex items-center gap-2 font-semibold">
+            <Package2 className="h-6 w-6" />
+            <span className="">ACME Inc</span>
+          </a>
+          <Button variant="outline" size="icon" className="ml-auto h-8 w-8">
+            <Bell className="h-4 w-4" />
+            <span className="sr-only">Toggle notifications</span>
+          </Button>
+        </div>
+        <div className="flex-1">
+          <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
+            {navLinks.map((link) => (
+              <a
+                key={link.label}
+                href="#"
+                className="flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary"
+              >
+                <link.icon className="h-4 w-4" />
+                {link.label}
+              </a>
+            ))}
+          </nav>
+        </div>
+        <div className="mt-auto p-4">
+          <Card>
+            <CardHeader className="p-2 pt-0 md:p-4">
+              <CardTitle>Upgrade to Pro</CardTitle>
+              <CardDescription>
+                Unlock all features and get unlimited access to our support
+                team.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-2 pt-0 md:p-4 md:pt-0">
+              <Button size="sm" className="w-full">
+                Upgrade
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+```
+
+#### `src/components/dashboard/Header.tsx`
+
+This is the top bar of the main content area.
+
+```tsx
+import {
+  Search,
+  CircleUser,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+
+export function Header() {
+  return (
+    <header className="flex h-14 items-center gap-4 border-b bg-muted/40 px-4 lg:h-[60px] lg:px-6">
+      {/* We can add a mobile navigation button here if needed */}
+      <div className="w-full flex-1">
+        <form>
+          <div className="relative">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              type="search"
+              placeholder="Search products..."
+              className="w-full appearance-none bg-background pl-8 shadow-none md:w-2/3 lg:w-1/3"
+            />
+          </div>
+        </form>
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="secondary" size="icon" className="rounded-full">
+            <CircleUser className="h-5 w-5" />
+            <span className="sr-only">Toggle user menu</span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuLabel>My Account</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem>Settings</DropdownMenuItem>
+          <DropdownMenuItem>Support</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem>Logout</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </header>
+  );
+}
+```
+
+#### `src/components/dashboard/StatCard.tsx`
+
+A reusable card for displaying key statistics.
+
+```tsx
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LucideIcon } from "lucide-react";
+
+interface StatCardProps {
+  title: string;
+  value: string;
+  icon: LucideIcon;
+  description: string;
+}
+
+export function StatCard({ title, value, icon: Icon, description }: StatCardProps) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        <Icon className="h-4 w-4 text-muted-foreground" />
+      </CardHeader>
+      <CardContent>
+        <div className="text-2xl font-bold">{value}</div>
+        <p className="text-xs text-muted-foreground">{description}</p>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+#### `src/components/dashboard/OverviewChart.tsx`
+
+The main sales chart using `recharts`.
+
+```tsx
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+const data = [
+  { name: "Jan", total: Math.floor(Math.random() * 5000) + 1000 },
+  { name: "Feb", total: Math.floor(Math.random() * 5000) + 1000 },
+  { name: "Mar", total: Math.floor(Math.random() * 5000) + 1000 },
+  { name: "Apr", total: Math.floor(Math.random() * 5000) + 1000 },
+  { name: "May", total: Math.floor(Math.random() * 5000) + 1000 },
+  { name: "Jun", total: Math.floor(Math.random() * 5000) + 1000 },
+  { name: "Jul", total: Math.floor(Math.random() * 5000) + 1000 },
+  { name: "Aug", total: Math.floor(Math.random() * 5000) + 1000 },
+  { name: "Sep", total: Math.floor(Math.random() * 5000) + 1000 },
+  { name: "Oct", total: Math.floor(Math.random() * 5000) + 1000 },
+  { name: "Nov", total: Math.floor(Math.random() * 5000) + 1000 },
+  { name: "Dec", total: Math.floor(Math.random() * 5000) + 1000 },
+];
+
+export function OverviewChart() {
+  return (
+    <Card className="col-span-4">
+      <CardHeader>
+        <CardTitle>Overview</CardTitle>
+      </CardHeader>
+      <CardContent className="pl-2">
+        <ResponsiveContainer width="100%" height={350}>
+          <BarChart data={data}>
+            <XAxis
+              dataKey="name"
+              stroke="#888888"
+              fontSize={12}
+              tickLine={false}
+              axisLine={false}
+            />
+            <YAxis
+              stroke="#888888"
+              fontSize={12}
+              tickLine={false}
+              axisLine={false}
+              tickFormatter={(value) => `$${value}`}
+            />
+            <Bar dataKey="total" fill="#adfa1d" radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+#### `src/components/dashboard/RecentSales.tsx`
+
+A component to show a list of recent transactions.
+
+```tsx
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@/components/ui/avatar";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+export function RecentSales() {
+  return (
+    <Card className="col-span-3">
+      <CardHeader>
+        <CardTitle>Recent Sales</CardTitle>
+        <CardDescription>You made 265 sales this month.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-8">
+          <div className="flex items-center">
+            <Avatar className="h-9 w-9">
+              <AvatarImage src="/avatars/01.png" alt="Avatar" />
+              <AvatarFallback>OM</AvatarFallback>
+            </Avatar>
+            <div className="ml-4 space-y-1">
+              <p className="text-sm font-medium leading-none">Olivia Martin</p>
+              <p className="text-sm text-muted-foreground">
+                olivia.martin@email.com
+              </p>
+            </div>
+            <div className="ml-auto font-medium">+$1,999.00</div>
+          </div>
+          <div className="flex items-center">
+            <Avatar className="flex h-9 w-9 items-center justify-center space-y-0 border">
+              <AvatarImage src="/avatars/02.png" alt="Avatar" />
+              <AvatarFallback>JL</AvatarFallback>
+            </Avatar>
+            <div className="ml-4 space-y-1">
+              <p className="text-sm font-medium leading-none">Jackson Lee</p>
+              <p className="text-sm text-muted-foreground">
+                jackson.lee@email.com
+              </p>
+            </div>
+            <div className="ml-auto font-medium">+$39.00</div>
+          </div>
+          {/* Add more sales items as needed */}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+#### `src/components/dashboard/DataTable.tsx`
+
+The data table for showing recent orders.
+
+```tsx
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+export function DataTable() {
+  const orders = [
+    {
+      order: "ORD001",
+      status: "Fulfilled",
+      date: "2023-06-23",
+      customer: "Liam Johnson",
+      total: "$250.00",
+    },
+    {
+      order: "ORD002",
+      status: "Shipped",
+      date: "2023-06-24",
+      customer: "Olivia Smith",
+      total: "$150.00",
+    },
+    {
+      order: "ORD003",
+      status: "Pending",
+      date: "2023-06-25",
+      customer: "Noah Williams",
+      total: "$350.00",
+    },
+    // Add more orders as needed
+  ];
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Recent Orders</CardTitle>
+        <CardDescription>A list of your most recent orders.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Order</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Date</TableHead>
+              <TableHead>Customer</TableHead>
+              <TableHead className="text-right">Amount</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {orders.map((order) => (
+              <TableRow key={order.order}>
+                <TableCell className="font-medium">{order.order}</TableCell>
+                <TableCell>
+                  <Badge variant="outline">{order.status}</Badge>
+                </TableCell>
+                <TableCell>{order.date}</TableCell>
+                <TableCell>{order.customer}</TableCell>
+                <TableCell className="text-right">{order.total}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+#### `src/components/dashboard/DashboardPage.tsx`
+
+This component assembles all the dashboard pieces.
+
+```tsx
+import {
+  DollarSign,
+  Users,
+  CreditCard,
+  Activity,
+} from "lucide-react";
+
+import { Header } from "./Header";
+import { StatCard } from "./StatCard";
+import { OverviewChart } from "./OverviewChart";
+import { RecentSales } from "./RecentSales";
+import { DataTable } from "./DataTable";
+
+export function DashboardPage() {
+  return (
+    <div className="flex flex-col">
+      <Header />
+      <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-8">
+        <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
+          <StatCard
+            title="Total Revenue"
+            value="$45,231.89"
+            icon={DollarSign}
+            description="+20.1% from last month"
+          />
+          <StatCard
+            title="Subscriptions"
+            value="+2350"
+            icon={Users}
+            description="+180.1% from last month"
+          />
+          <StatCard
+            title="Sales"
+            value="+12,234"
+            icon={CreditCard}
+            description="+19% from last month"
+          />
+          <StatCard
+            title="Active Now"
+            value="+573"
+            icon={Activity}
+            description="+201 since last hour"
+          />
+        </div>
+        <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
+            <OverviewChart />
+            <RecentSales />
+        </div>
+        <div className="grid gap-4 md:gap-8">
+          <DataTable />
+        </div>
+      </main>
+    </div>
+  );
+}
+```
+
+#### `src/App.tsx`
+
+Finally, update your `App.tsx` to render the main layout.
+
+```tsx
+import { Sidebar } from "./components/layout/Sidebar";
+import { DashboardPage } from "./components/dashboard/DashboardPage";
+
+function App() {
+  return (
+    <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
+      <Sidebar />
+      <DashboardPage />
+    </div>
+  );
+}
+
+export default App;
+```
+
+---
+
+### Step 6: Run Your Application
+
+You're all set! Start the development server to see your new dashboard.
+
+```bash
+npm run dev
+```
+
+Navigate to `http://localhost:5173` (or whatever port Vite is using) in your browser.
+
+### Next Steps
+
+*   **Add Real Data**: Replace the mock data with data fetched from an API.
+*   **Routing**: Use a library like `react-router-dom` to create separate pages for Orders, Products, etc.
+*   **Authentication**: Add a login/logout flow using a library like Clerk, NextAuth, or your own backend.
+*   **State Management**: For more complex state, consider using Zustand, Redux Toolkit, or React Context.
+*   **Dark Mode**: Implement a theme toggle to switch between light and dark modes. Shadcn is already set up for this
+***
