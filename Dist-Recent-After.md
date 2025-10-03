@@ -3765,3 +3765,186 @@ npm run dev
 
 Visit your dashboard in the browser. You should now see the fully interactive and beautifully styled product data table, ready to be connected to a real API.
 ***
+explain API calls to access docebo learning system
+***
+Of course. Here is a detailed explanation of how to make API calls to access the Docebo Learning System, broken down into core concepts, a step-by-step example, and best practices.
+
+### Core Concepts You Need to Understand
+
+Docebo provides a powerful set of RESTful APIs that allow you to programmatically interact with almost every aspect of your learning platform. Before you make your first call, you need to understand two key things: **Authentication** and **API Endpoints**.
+
+#### 1. Authentication: OAuth 2.0
+
+Docebo secures its APIs using the **OAuth 2.0** protocol. This is an industry standard that ensures only authorized applications can access your data. You don't just send a simple API key with your request. Instead, you follow a two-step process:
+
+1.  **Request an Access Token:** Your application sends its credentials (a Client ID and a Client Secret) to Docebo's authentication server.
+2.  **Receive and Use the Token:** If the credentials are valid, Docebo sends back a temporary `access_token`. You must include this token in the header of all subsequent API calls to prove you are authenticated.
+
+This token is short-lived (usually valid for one hour), so your application will need to be able to request a new one when the old one expires.
+
+**Grant Types:**
+Docebo primarily uses the **Client Credentials** grant type for server-to-server integrations. This is the most common method for backend scripts, data synchronization, and custom reports.
+
+#### 2. API Endpoints
+
+An API endpoint is simply a URL that represents a specific resource or action in Docebo. The base URL for all Docebo API calls is your platform's domain.
+
+The structure looks like this:
+
+```
+https://<your-platform-domain>.docebosaas.com/manage/v1/user
+                                          └──────┬─────┘ └─┬─┘
+                                               API Version Endpoint
+```
+
+*   **/manage/v1/**: This refers to the "Manage" API suite, version 1. This is where you'll find endpoints for managing users, courses, enrollments, etc.
+*   **/user**: This is the specific endpoint for interacting with user resources.
+
+You will use standard HTTP methods to interact with these endpoints:
+*   `GET`: To retrieve data (e.g., get a list of users).
+*   `POST`: To create a new resource (e.g., create a new user).
+*   `PUT`: To update an existing resource (e.g., update a user's details).
+*   `DELETE`: To remove a resource (e.g., delete a user).
+
+---
+
+### Step-by-Step Guide: Fetching a List of Users
+
+Let's walk through a practical example of getting a list of users from your Docebo platform. We'll use `curl`, a common command-line tool, but the principles are the same for any programming language (Python, JavaScript, etc.).
+
+#### Prerequisite: Create an API App in Docebo
+
+You cannot make API calls without credentials. You must create them in the Docebo Admin Menu first.
+
+1.  Log in to your Docebo platform as a Superadmin.
+2.  Click the **Gear Icon** (Admin Menu) in the top left.
+3.  Find and click on **API and SSO**.
+4.  Go to the **API Credentials** tab.
+5.  Click **Add OAuth2 App**.
+6.  Fill in the details:
+    *   **App Name:** A descriptive name (e.g., "My Reporting Script").
+    *   **App Description:** Optional description.
+    *   **Client ID:** Docebo will generate this for you.
+    *   **Client Secret:** Docebo will generate this for you. **Copy and save this immediately. You will not be able to see it again.**
+    *   **Grant Type:** Select **Client Credentials**.
+7.  Click **Confirm**. Keep the Client ID and Client Secret safe.
+
+#### Step 1: Get Your Access Token
+
+Now, use the Client ID and Secret to request an access token from Docebo's token endpoint.
+
+*   **Endpoint:** `https://<your-platform-domain>.docebosaas.com/oauth2/token`
+*   **Method:** `POST`
+*   **Body (form-urlencoded):**
+    *   `client_id`: Your app's Client ID.
+    *   `client_secret`: Your app's Client Secret.
+    *   `grant_type`: `client_credentials`
+    *   `scope`: `api` (This scope gives broad access to the APIs)
+
+**`curl` Example:**
+
+```bash
+# Replace with your actual domain, client ID, and client secret
+curl -X POST "https://your-platform.docebosaas.com/oauth2/token" \
+-H "Content-Type: application/x-www-form-urlencoded" \
+-d "client_id=YOUR_CLIENT_ID" \
+-d "client_secret=YOUR_CLIENT_SECRET" \
+-d "grant_type=client_credentials" \
+-d "scope=api"
+```
+
+**Successful Response (JSON):**
+
+Docebo will return a JSON object containing your access token.
+
+```json
+{
+  "access_token": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
+  "expires_in": 3600,
+  "token_type": "Bearer",
+  "scope": "api"
+}
+```
+
+**Copy the `access_token` value.** You will need it for the next step.
+
+#### Step 2: Make the API Call to Get Users
+
+Now that you have a valid token, you can make an authenticated request to the user management endpoint.
+
+*   **Endpoint:** `https://<your-platform-domain>.docebosaas.com/manage/v1/user`
+*   **Method:** `GET`
+*   **Header:**
+    *   `Authorization`: `Bearer <YOUR_ACCESS_TOKEN>`
+
+**`curl` Example:**
+
+```bash
+# Replace with your domain and the access token from Step 1
+curl -X GET "https://your-platform.docebosaas.com/manage/v1/user" \
+-H "Authorization: Bearer a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2"
+```
+
+**Successful Response (JSON):**
+
+You'll receive a JSON response containing a list of users and pagination details.
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "user_id": 123,
+        "username": "john.doe",
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "language": "english"
+        // ... other user fields
+      },
+      {
+        "user_id": 124,
+        "username": "jane.smith",
+        "first_name": "Jane",
+        "last_name": "Smith",
+        "email": "jane.smith@example.com",
+        "language": "english"
+        // ... other user fields
+      }
+    ],
+    "count": 2,
+    "current_page": 1,
+    "total_count": 500,
+    "total_page_count": 50,
+    "has_next_page": true
+  },
+  "version": "1.0.0"
+}
+```
+
+---
+
+### Common Use Cases & Endpoints
+
+*   **User Management:**
+    *   `POST /manage/v1/user`: Create a new user.
+    *   `PUT /manage/v1/user/{user_id}`: Update an existing user.
+    *   `GET /manage/v1/user?username=john.doe`: Search for a specific user.
+*   **Course Enrollment:**
+    *   `POST /learn/v1/enrollment`: Enroll users into courses.
+    *   `DELETE /learn/v1/enrollment`: Unenroll users.
+*   **Reporting:**
+    *   `GET /learn/v1/courses/{course_id}/report`: Get a report for a specific course.
+    *   `GET /manage/v1/user/{user_id}/courses`: Get all courses a user is enrolled in.
+*   **Content Management:**
+    *   `GET /learn/v1/courses`: List all available courses.
+    *   `GET /learn/v1/learningplans`: List learning plans.
+
+### Best Practices
+
+*   **API Documentation is Your Best Friend:** Always refer to the official [Docebo API Browser](https://www.docebo.com/api-browser/) for a complete list of endpoints, required parameters, and response structures.
+*   **Handle Pagination:** When fetching lists of items (like users or courses), the API returns data in "pages." Check for `has_next_page: true` and use the `page` query parameter (`?page=2`) to retrieve all records.
+*   **Error Handling:** Don't assume every call will succeed. Check the HTTP status code. `200 OK` is good. `401 Unauthorized` means your token is bad. `403 Forbidden` means your token is good but lacks permission. `404 Not Found` means the resource doesn't exist.
+*   **Secure Your Credentials:** Never hardcode your Client ID and Secret directly in your client-side code (like in a React app). Keep them on a secure backend server and use environment variables.
+*   **Token Management:** Your code should be able to detect a `401 Unauthorized` error, automatically request a new access token, and then retry the original API call.
+***
