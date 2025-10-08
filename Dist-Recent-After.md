@@ -3948,3 +3948,354 @@ You'll receive a JSON response containing a list of users and pagination details
 *   **Secure Your Credentials:** Never hardcode your Client ID and Secret directly in your client-side code (like in a React app). Keep them on a secure backend server and use environment variables.
 *   **Token Management:** Your code should be able to detect a `401 Unauthorized` error, automatically request a new access token, and then retry the original API call.
 ***
+create React app to test docebo APIs
+***
+Of course! Here is a complete guide to creating a simple React application to test Docebo APIs.
+
+This app will provide a user interface to:
+1.  Enter your Docebo URL, Client ID, and Client Secret.
+2.  Request an OAuth2 access token using the **Client Credentials Grant**.
+3.  Display the access token.
+4.  Use the token to make a test API call (e.g., fetch a list of courses) and display the results.
+
+***
+
+### 🔴 Important Security Warning 🔴
+
+This example uses the `client_credentials` grant directly from the browser for simplicity and ease of testing. **This is NOT secure for a production application.**
+
+In a real-world application, your `Client Secret` must **NEVER** be exposed in the frontend JavaScript code. You should have a backend server (e.g., Node.js, Python, PHP) that securely stores the `Client Secret`, fetches the token, and then passes it to the frontend or uses it to proxy API requests.
+
+**Use this React app for local testing and learning purposes only.**
+
+***
+
+### Step 1: Set Up a New React App
+
+If you don't have a React project, you can create one quickly using Create React App. Open your terminal and run:
+
+```bash
+npx create-react-app docebo-api-tester
+cd docebo-api-tester
+```
+
+### Step 2: Replace `src/App.js` with the Code
+
+Open the `src/App.js` file in your new project and replace its entire content with the code below.
+
+```javascript
+// src/App.js
+import React, { useState } from 'react';
+import './App.css';
+
+function App() {
+  // State for form inputs
+  const [doceboUrl, setDoceboUrl] = useState('');
+  const [clientId, setClientId] = useState('');
+  const [clientSecret, setClientSecret] = useState('');
+
+  // State for API results
+  const [accessToken, setAccessToken] = useState(null);
+  const [apiResponse, setApiResponse] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const handleGetToken = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    setAccessToken(null);
+    setApiResponse(null);
+
+    // Ensure the URL doesn't have a trailing slash
+    const formattedUrl = doceboUrl.replace(/\/$/, "");
+    const tokenUrl = `${formattedUrl}/oauth2/token`;
+
+    // The body must be in x-www-form-urlencoded format
+    const body = new URLSearchParams();
+    body.append('client_id', clientId);
+    body.append('client_secret', clientSecret);
+    body.append('grant_type', 'client_credentials');
+    body.append('scope', 'api');
+
+    try {
+      const response = await fetch(tokenUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: body,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error_description || 'Failed to fetch token');
+      }
+
+      setAccessToken(data.access_token);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleTestApiCall = async () => {
+    setLoading(true);
+    setError(null);
+    setApiResponse(null);
+    
+    const formattedUrl = doceboUrl.replace(/\/$/, "");
+    const coursesUrl = `${formattedUrl}/learn/v1/courses`;
+
+    try {
+      const response = await fetch(coursesUrl, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+        },
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to fetch courses');
+      }
+
+      // Format the JSON for pretty printing
+      setApiResponse(JSON.stringify(data, null, 2));
+
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
+  return (
+    <div className="App">
+      <header className="App-header">
+        <h1>Docebo API Tester</h1>
+      </header>
+      <main className="container">
+        <div className="card">
+          <h2>1. Authentication Credentials</h2>
+          <p className="warning">
+            <strong>Warning:</strong> Never expose your Client Secret in a public-facing application. This tool is for local testing only.
+          </p>
+          <form onSubmit={handleGetToken}>
+            <div className="form-group">
+              <label htmlFor="doceboUrl">Docebo URL</label>
+              <input
+                type="text"
+                id="doceboUrl"
+                placeholder="e.g., mycompany.docebosaas.com"
+                value={doceboUrl}
+                onChange={(e) => setDoceboUrl(e.target.value)}
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="clientId">Client ID</label>
+              <input
+                type="text"
+                id="clientId"
+                placeholder="Your OAuth2 App Client ID"
+                value={clientId}
+                onChange={(e) => setClientId(e.target.value)}
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="clientSecret">Client Secret</label>
+              <input
+                type="password"
+                id="clientSecret"
+                placeholder="Your OAuth2 App Client Secret"
+                value={clientSecret}
+                onChange={(e) => setClientSecret(e.target.value)}
+                required
+              />
+            </div>
+            <button type="submit" disabled={loading}>
+              {loading ? 'Getting Token...' : 'Get Access Token'}
+            </button>
+          </form>
+        </div>
+
+        {error && <div className="error-box">Error: {error}</div>}
+
+        {accessToken && (
+          <div className="card">
+            <h2>2. Access Token Received</h2>
+            <p>Successfully obtained an access token. It is valid for 1 hour.</p>
+            <textarea readOnly value={accessToken} className="token-display"></textarea>
+            
+            <button onClick={handleTestApiCall} disabled={loading}>
+              {loading ? 'Fetching...' : 'Test API (Get Courses)'}
+            </button>
+          </div>
+        )}
+
+        {apiResponse && (
+           <div className="card">
+            <h2>3. API Response</h2>
+            <pre className="response-box">
+              <code>{apiResponse}</code>
+            </pre>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export default App;
+```
+
+### Step 3: Add Some Basic Styling in `src/App.css`
+
+Open `src/App.css` and replace its content with this CSS for a cleaner layout.
+
+```css
+/* src/App.css */
+body {
+  background-color: #f0f2f5;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  margin: 0;
+  color: #333;
+}
+
+.App {
+  text-align: center;
+}
+
+.App-header {
+  background-color: #282c34;
+  padding: 20px;
+  color: white;
+  margin-bottom: 2rem;
+}
+
+.container {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.card {
+  background-color: #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  padding: 24px;
+  margin-bottom: 24px;
+  text-align: left;
+}
+
+h2 {
+  margin-top: 0;
+  color: #1c2e4a;
+  border-bottom: 1px solid #eee;
+  padding-bottom: 10px;
+  margin-bottom: 20px;
+}
+
+.form-group {
+  margin-bottom: 1rem;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+input[type="text"],
+input[type="password"],
+textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  box-sizing: border-box; /* Important for width calculation */
+  font-size: 16px;
+}
+
+button {
+  background-color: #007bff;
+  color: white;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 4px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+button:disabled {
+  background-color: #a0c7ef;
+  cursor: not-allowed;
+}
+
+button:hover:not(:disabled) {
+  background-color: #0056b3;
+}
+
+.warning {
+  background-color: #fff3cd;
+  color: #856404;
+  border: 1px solid #ffeeba;
+  padding: 15px;
+  border-radius: 4px;
+  margin-bottom: 20px;
+}
+
+.error-box {
+  background-color: #f8d7da;
+  color: #721c24;
+  border: 1px solid #f5c6cb;
+  padding: 15px;
+  border-radius: 4px;
+  margin-top: 20px;
+}
+
+.token-display,
+.response-box {
+  background-color: #e9ecef;
+  font-family: 'Courier New', Courier, monospace;
+  word-wrap: break-word;
+  white-space: pre-wrap; /* Allows text to wrap */
+  padding: 15px;
+  border-radius: 4px;
+  min-height: 100px;
+  margin-bottom: 20px;
+}
+```
+
+### Step 4: Run the App
+
+In your terminal, inside the `docebo-api-tester` directory, start the development server:
+
+```bash
+npm start
+```
+
+Your browser should automatically open to `http://localhost:3000`. You will see the Docebo API Tester interface.
+
+### How to Use It
+
+1.  **Fill in the form:**
+    *   **Docebo URL:** Enter your full Docebo domain (e.g., `mycompany.docebosaas.com`). Do not include `https://`.
+    *   **Client ID:** Paste the Client ID from your Docebo OAuth2 App settings.
+    *   **Client Secret:** Paste the Client Secret.
+2.  **Click "Get Access Token".**
+    *   If the credentials are correct, a text area will appear showing the long `access_token` string.
+    *   If there's an error (e.g., wrong credentials, incorrect URL), an error message will be displayed.
+3.  **Click "Test API (Get Courses)".**
+    *   The app will use the token it just received to make an authenticated `GET` request to the `/learn/v1/courses` endpoint.
+    *   The JSON response from the API will be displayed in a "pretty-printed" format in the final text box.
+***
