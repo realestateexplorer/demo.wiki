@@ -4658,3 +4658,376 @@ npm run dev
 
 Vite will start the server, and you can open your browser to the local address it provides (usually `http://localhost:5173`). You should see your fully functional data table
 ***
+create React/Vite/Shadcn app to show data table
+***
+Of course! Building a data table with Vite, React, and **Shadcn/ui** is an excellent choice. Shadcn/ui provides beautifully designed, accessible components that are built on top of Radix UI and styled with Tailwind CSS.
+
+The key benefit here is that Shadcn/ui's data table component is a pre-styled wrapper around the powerful **`@tanstack/react-table`** library. This gives you all the power of a headless table library (sorting, filtering, pagination) with fantastic styling out of the box.
+
+Here is a complete, step-by-step guide to create a feature-rich data table.
+
+---
+
+### Final Result Preview
+
+This is what we will build—a clean, modern data table with filtering, sorting, and pagination.
+
+
+
+---
+
+### Step 1: Create a Vite + React (TypeScript) Project
+
+Shadcn/ui is built with TypeScript in mind, so it's highly recommended to use the TypeScript template.
+
+```bash
+# Create the Vite project
+npm create vite@latest shadcn-data-table-app -- --template react-ts
+
+# Navigate into the project directory
+cd shadcn-data-table-app
+
+# Install dependencies
+npm install
+```
+
+### Step 2: Initialize Shadcn/ui
+
+This is a crucial step. Shadcn/ui isn't a normal npm package; you use its CLI to add components directly to your project's source code.
+
+Run the init command:
+```bash
+npx shadcn-ui@latest init
+```
+
+The CLI will ask you a few questions. These are the recommended answers for a standard setup:
+
+-   `Would you like to use TypeScript (recommended)?` › **Yes**
+-   `Which style would you like to use?` › **Default**
+-   `Which color would you like to use as base color?` › **Slate**
+-   `Where is your global CSS file?` › `src/index.css` (press Enter)
+-   `Would you like to use CSS variables for colors?` › **Yes**
+-   `Where is your tailwind.config.js located?` › `tailwind.config.js` (press Enter)
+-   `Configure the import alias for components:` › `@/components` (press Enter)
+-   `Configure the import alias for utils:` › `@/lib/utils` (press Enter)
+-   `Are you using React Server Components?` › **No**
+-   `Write configuration to components.json.` › **Yes**
+
+This will automatically configure Tailwind CSS and add the necessary files and dependencies.
+
+### Step 3: Install TanStack Table & Icon Library
+
+Shadcn's table component depends on `@tanstack/react-table`. We also need an icon library for the sorting indicators. `lucide-react` is the default choice for Shadcn.
+
+```bash
+npm install @tanstack/react-table lucide-react
+```
+
+### Step 4: Add the Required Shadcn Components
+
+Now, we'll use the Shadcn CLI to add the pre-built `Table`, `Input`, `Button`, and `DropdownMenu` components to our project.
+
+```bash
+npx shadcn-ui@latest add table input button dropdown-menu
+```
+This command will create new files inside `src/components/ui/`. You now have the source code for these components and can customize them if you wish.
+
+### Step 5: Define the Table Columns (`src/columns.tsx`)
+
+It's a best practice to define your data's shape and the table's columns in a separate file.
+
+1.  Create a new file: `src/columns.tsx`
+2.  Add the following code. This file defines:
+    *   The TypeScript `type` for our data (`Payment`).
+    *   The configuration for each column, including the header, accessor, and how to render the cell.
+    *   Features like a sortable header and an actions dropdown menu.
+
+```tsx
+// src/columns.tsx
+"use client"
+
+import { ColumnDef } from "@tanstack/react-table"
+import { MoreHorizontal, ArrowUpDown } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+
+// This type is used to define the shape of our data.
+export type Payment = {
+  id: string
+  amount: number
+  status: "pending" | "processing" | "success" | "failed"
+  email: string
+}
+
+export const columns: ColumnDef<Payment>[] = [
+  {
+    accessorKey: "status",
+    header: "Status",
+  },
+  {
+    accessorKey: "email",
+    // Add a custom header with a sort button
+    header: ({ column }) => {
+      return (
+        <Button
+          variant="ghost"
+          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+        >
+          Email
+          <ArrowUpDown className="ml-2 h-4 w-4" />
+        </Button>
+      )
+    },
+  },
+  {
+    accessorKey: "amount",
+    // Format the amount as a currency
+    header: () => <div className="text-right">Amount</div>,
+    cell: ({ row }) => {
+      const amount = parseFloat(row.getValue("amount"))
+      const formatted = new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+      }).format(amount)
+
+      return <div className="text-right font-medium">{formatted}</div>
+    },
+  },
+  {
+    id: "actions",
+    cell: ({ row }) => {
+      const payment = row.original
+      return (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className="h-8 w-8 p-0">
+              <span className="sr-only">Open menu</span>
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+            <DropdownMenuItem
+              onClick={() => navigator.clipboard.writeText(payment.id)}
+            >
+              Copy payment ID
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem>View customer</DropdownMenuItem>
+            <DropdownMenuItem>View payment details</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )
+    },
+  },
+]
+```
+
+### Step 6: Build the Data Table Component (`src/data-table.tsx`)
+
+This is our main, reusable data table component. It will handle the state management for filtering, sorting, and pagination.
+
+1.  Create a new file: `src/data-table.tsx`
+2.  Add the following code:
+
+```tsx
+// src/data-table.tsx
+"use client"
+
+import {
+  ColumnDef,
+  SortingState,
+  ColumnFiltersState,
+  flexRender,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from "@tanstack/react-table"
+
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import React from "react"
+
+interface DataTableProps<TData, TValue> {
+  columns: ColumnDef<TData, TValue>[]
+  data: TData[]
+}
+
+export function DataTable<TData, TValue>({
+  columns,
+  data,
+}: DataTableProps<TData, TValue>) {
+  const [sorting, setSorting] = React.useState<SortingState>([])
+  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
+
+  const table = useReactTable({
+    data,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    onSortingChange: setSorting,
+    getSortedRowModel: getSortedRowModel(),
+    onColumnFiltersChange: setColumnFilters,
+    getFilteredRowModel: getFilteredRowModel(),
+    state: {
+      sorting,
+      columnFilters,
+    },
+  })
+
+  return (
+    <div>
+      <div className="flex items-center py-4">
+        <Input
+          placeholder="Filter emails..."
+          value={(table.getColumn("email")?.getFilterValue() as string) ?? ""}
+          onChange={(event) =>
+            table.getColumn("email")?.setFilterValue(event.target.value)
+          }
+          className="max-w-sm"
+        />
+      </div>
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  return (
+                    <TableHead key={header.id}>
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(
+                            header.column.columnDef.header,
+                            header.getContext()
+                          )}
+                    </TableHead>
+                  )
+                })}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows?.length ? (
+              table.getRowModel().rows.map((row) => (
+                <TableRow
+                  key={row.id}
+                  data-state={row.getIsSelected() && "selected"}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : (
+              <TableRow>
+                <TableCell colSpan={columns.length} className="h-24 text-center">
+                  No results.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      <div className="flex items-center justify-end space-x-2 py-4">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => table.previousPage()}
+          disabled={!table.getCanPreviousPage()}
+        >
+          Previous
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => table.nextPage()}
+          disabled={!table.getCanNextPage()}
+        >
+          Next
+        </Button>
+      </div>
+    </div>
+  )
+}
+```
+
+### Step 7: Put It All Together in `App.tsx`
+
+Finally, let's update our main `App.tsx` file to fetch some mock data and render our newly created `DataTable`.
+
+Replace the content of `src/App.tsx` with this:
+
+```tsx
+// src/App.tsx
+import { useEffect, useState } from "react"
+import { columns, Payment } from "./columns"
+import { DataTable } from "./data-table"
+
+// A mock API function to fetch data
+async function getData(): Promise<Payment[]> {
+  // In a real app, you'd fetch this from an API.
+  // This is just to simulate a network request.
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve([
+        { id: "728ed52f", amount: 100, status: "pending", email: "m@example.com" },
+        { id: "489e1d42", amount: 125, status: "processing", email: "a@example.com" },
+        { id: "f23e4567", amount: 80, status: "success", email: "user@test.com" },
+        { id: "e87d1234", amount: 150, status: "failed", email: "contact@me.com" },
+        { id: "b98c7654", amount: 200, status: "success", email: "another@example.com" },
+        // ... add more data if you want
+      ])
+    }, 500) // 500ms delay
+  })
+}
+
+
+function App() {
+  const [data, setData] = useState<Payment[]>([])
+  
+  useEffect(() => {
+    getData().then((fetchedData) => setData(fetchedData))
+  }, [])
+
+  return (
+    <div className="container mx-auto py-10">
+      <h1 className="text-3xl font-bold mb-6">Payments Data Table</h1>
+      <DataTable columns={columns} data={data} />
+    </div>
+  )
+}
+
+export default App
+```
+
+### Step 8: Run Your App
+
+Everything is now in place. Go back to your terminal and start the Vite development server.
+
+```bash
+npm run dev
+```
+
+Open your browser to the URL provided (usually `http://localhost:5173`), and you will see your beautiful, interactive Shadcn/ui data table
+***
