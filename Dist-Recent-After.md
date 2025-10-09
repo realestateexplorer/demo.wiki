@@ -4299,3 +4299,362 @@ Your browser should automatically open to `http://localhost:3000`. You will see 
     *   The app will use the token it just received to make an authenticated `GET` request to the `/learn/v1/courses` endpoint.
     *   The JSON response from the API will be displayed in a "pretty-printed" format in the final text box.
 ***
+create React/Vite app to show data table
+***
+Of course! Creating a data table is a fantastic way to learn React. We'll build a feature-rich data table from scratch using **Vite**, **React**, and the powerful "headless" library **`@tanstack/react-table`** (formerly React Table).
+
+A "headless" library provides all the logic (sorting, filtering, pagination) but gives you 100% control over the markup and styling. This makes it incredibly flexible.
+
+Our data table will have:
+*   **Dynamic Data:** Fetched from a free public API.
+*   **Column Sorting:** Click on headers to sort ascending/descending.
+*   **Global Filtering:** A search box to filter all rows.
+*   **Pagination:** Buttons to navigate through pages of data.
+*   **Loading & Error States:** A clean user experience while data is being fetched.
+
+---
+
+### Step 1: Create a New Vite + React Project
+
+First, open your terminal and run the following command to bootstrap a new project.
+
+```bash
+# npm 6.x
+npm create vite@latest react-data-table-app --template react
+
+# npm 7+, extra double-dash is needed:
+npm create vite@latest react-data-table-app -- --template react
+```
+
+Now, navigate into the new directory and install the dependencies.
+
+```bash
+cd react-data-table-app
+npm install
+```
+
+### Step 2: Install TanStack Table Library
+
+This is the only extra library we'll need. It will handle all the complex table logic for us.
+
+```bash
+npm install @tanstack/react-table
+```
+
+### Step 3: Write the Data Table Component
+
+Now, replace the entire content of `src/App.jsx` with the code below. I've added detailed comments to explain what each part does.
+
+```jsx
+// src/App.jsx
+
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  useReactTable,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  flexRender,
+} from '@tanstack/react-table';
+
+import './App.css'; // We'll create this file for styling
+
+const App = () => {
+  // State for our data, loading, and errors
+  const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  
+  // State for table features
+  const [sorting, setSorting] = useState([]);
+  const [globalFilter, setGlobalFilter] = useState('');
+
+  // 1. FETCH DATA
+  useEffect(() => {
+    // Using JSONPlaceholder for fake user data
+    fetch('https://jsonplaceholder.typicode.com/users')
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Network response was not ok');
+        }
+        return response.json();
+      })
+      .then((jsonData) => {
+        setData(jsonData);
+        setLoading(false);
+      })
+      .catch((error) => {
+        setError(error);
+        setLoading(false);
+      });
+  }, []); // Empty dependency array means this runs once on mount
+
+  // 2. DEFINE COLUMNS
+  // useMemo is used here to prevent the columns array from being recreated on every render
+  const columns = useMemo(() => [
+    {
+      accessorKey: 'id',
+      header: 'ID',
+      cell: info => info.getValue(),
+    },
+    {
+      accessorKey: 'name',
+      header: 'Name',
+      cell: info => info.getValue(),
+    },
+    {
+      accessorKey: 'email',
+      header: 'Email',
+      cell: info => info.getValue(),
+    },
+    {
+      accessorKey: 'phone',
+      header: 'Phone',
+      cell: info => info.getValue(),
+    },
+    {
+      accessorKey: 'website',
+      header: 'Website',
+      cell: info => <a href={`http://${info.getValue()}`}>{info.getValue()}</a>,
+    },
+  ], []);
+
+  // 3. CREATE TABLE INSTANCE
+  // This is the core of TanStack Table
+  const table = useReactTable({
+    data,
+    columns,
+    state: {
+      sorting,
+      globalFilter,
+    },
+    // Wire up the state setters
+    onSortingChange: setSorting,
+    onGlobalFilterChange: setGlobalFilter,
+    // Tell the table how to process the data
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+  });
+
+  // Handle loading and error states before rendering the table
+  if (loading) {
+    return <div className="loading">Loading data...</div>;
+  }
+
+  if (error) {
+    return <div className="error">Error fetching data: {error.message}</div>;
+  }
+
+  // 4. RENDER THE UI
+  return (
+    <div className="container">
+      <h1>React Data Table</h1>
+      
+      {/* Search/Filter Input */}
+      <div className="controls">
+        <input
+          type="text"
+          value={globalFilter ?? ''}
+          onChange={e => setGlobalFilter(e.target.value)}
+          placeholder="Search all columns..."
+          className="search-input"
+        />
+      </div>
+
+      {/* The Table */}
+      <table>
+        <thead>
+          {table.getHeaderGroups().map(headerGroup => (
+            <tr key={headerGroup.id}>
+              {headerGroup.headers.map(header => (
+                <th 
+                  key={header.id} 
+                  onClick={header.column.getToggleSortingHandler()}
+                >
+                  {flexRender(header.column.columnDef.header, header.getContext())}
+                  {/* Add a sort indicator */}
+                  {
+                    { asc: ' ▲', desc: ' ▼' }[header.column.getIsSorted()] ?? null
+                  }
+                </th>
+              ))}
+            </tr>
+          ))}
+        </thead>
+        <tbody>
+          {table.getRowModel().rows.map(row => (
+            <tr key={row.id}>
+              {row.getVisibleCells().map(cell => (
+                <td key={cell.id}>
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {/* Pagination Controls */}
+      <div className="pagination">
+        <button onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}>
+          {'<<'}
+        </button>
+        <button onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
+          {'<'}
+        </button>
+        <span>
+          Page{' '}
+          <strong>
+            {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
+          </strong>
+        </span>
+        <button onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
+          {'>'}
+        </button>
+        <button onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()}>
+          {'>>'}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export default App;
+```
+
+### Step 4: Add Styling
+
+Create a new file named `src/App.css` and add the following CSS to make the table look clean and professional.
+
+```css
+/* src/App.css */
+
+/* General App Layout */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  background-color: #f4f6f8;
+  color: #333;
+  margin: 0;
+  padding: 20px;
+}
+
+.container {
+  max-width: 1000px;
+  margin: 20px auto;
+  padding: 20px;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+h1 {
+  text-align: center;
+  color: #1e3a5f;
+  margin-bottom: 2rem;
+}
+
+/* Loading and Error States */
+.loading, .error {
+  text-align: center;
+  font-size: 1.2rem;
+  padding: 40px;
+  color: #555;
+}
+.error {
+  color: #d9534f;
+}
+
+/* Controls (Search Bar) */
+.controls {
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.search-input {
+  padding: 10px 15px;
+  font-size: 16px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  width: 300px;
+}
+
+/* Table Styling */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 20px;
+}
+
+th, td {
+  padding: 12px 15px;
+  text-align: left;
+  border-bottom: 1px solid #ddd;
+}
+
+thead {
+  background-color: #f8f9fa;
+}
+
+th {
+  font-weight: 600;
+  color: #495057;
+  cursor: pointer;
+  user-select: none; /* Prevents text selection on click */
+}
+
+th:hover {
+  background-color: #e9ecef;
+}
+
+tbody tr:hover {
+  background-color: #f1f3f5;
+}
+
+/* Pagination Styling */
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+
+.pagination button {
+  padding: 8px 12px;
+  border: 1px solid #007bff;
+  background-color: white;
+  color: #007bff;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.pagination button:hover:not(:disabled) {
+  background-color: #007bff;
+  color: white;
+}
+
+.pagination button:disabled {
+  border-color: #ccc;
+  color: #ccc;
+  cursor: not-allowed;
+}
+
+.pagination span {
+  font-size: 1rem;
+}
+```
+
+### Step 5: Run Your Application
+
+You're all set! Go back to your terminal and run the development server.
+
+```bash
+npm run dev
+```
+
+Vite will start the server, and you can open your browser to the local address it provides (usually `http://localhost:5173`). You should see your fully functional data table
+***
