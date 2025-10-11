@@ -5681,3 +5681,354 @@ Open your browser to the local URL. You will see:
 3.  Click the "Back" button to return to the list.
 4.  Open the React Query Devtools (the floating icon in the corner) to see your queries, their status, and their cached data in real-time
 ***
+provide code for React/Vite app that uses TanStack Query for the following API calls: get, post, put, delete
+***
+Of course. This is an excellent use case for TanStack Query, as its `useMutation` hook is specifically designed to handle `POST`, `PUT`, and `DELETE` operations elegantly while keeping your UI in sync with your server state.
+
+Here is a complete, step-by-step guide to building a "Todo" application in React/Vite that demonstrates all four CRUD (Create, Read, Update, Delete) operations using TanStack Query.
+
+---
+
+### What We Will Build
+*   A list of todos fetched from an API (`GET`).
+*   A form to add a new todo (`POST`).
+*   The ability to mark a todo as complete/incomplete (`PUT`).
+*   A button to delete a todo (`DELETE`).
+*   Automatic UI updates after every mutation, without manual state management.
+
+---
+
+### Step 1: Create a Vite Project and Install Dependencies
+
+First, set up your project and install TanStack Query.
+
+```bash
+# Create a new Vite + React project
+npm create vite@latest tanstack-crud-app -- --template react
+
+# Navigate into the new directory
+cd tanstack-crud-app
+
+# Install TanStack Query and its devtools
+npm install @tanstack/react-query @tanstack/react-query-devtools
+```
+
+### Step 2: Set up the `QueryClientProvider`
+
+This is the foundational step for any TanStack Query app. Modify your `src/main.jsx` to wrap your app in the provider.
+
+```jsx
+// src/main.jsx
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import App from './App.jsx'
+import './index.css'
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
+
+// Create a client
+const queryClient = new QueryClient()
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <App />
+      <ReactQueryDevtools initialIsOpen={false} />
+    </QueryClientProvider>
+  </React.StrictMode>,
+)
+```
+
+### Step 3: Create API Helper Functions
+
+It's best practice to isolate all your `fetch` logic into a separate file. We'll use the free [JSONPlaceholder API](https://jsonplaceholder.typicode.com/) which is perfect for this demo.
+
+Create a new file `src/api.js`:
+
+```javascript
+// src/api.js
+const API_URL = 'https://jsonplaceholder.typicode.com/todos';
+
+// READ (GET)
+export const fetchTodos = async () => {
+  const response = await fetch(`${API_URL}?_limit=10`); // Limit to 10 for demo
+  if (!response.ok) throw new Error('Failed to fetch todos');
+  return response.json();
+};
+
+// CREATE (POST)
+export const addTodo = async (newTodo) => {
+  const response = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(newTodo),
+  });
+  if (!response.ok) throw new Error('Failed to add todo');
+  return response.json();
+};
+
+// UPDATE (PUT)
+export const updateTodo = async (updatedTodo) => {
+  const response = await fetch(`${API_URL}/${updatedTodo.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(updatedTodo),
+  });
+  if (!response.ok) throw new Error('Failed to update todo');
+  return response.json();
+};
+
+// DELETE
+export const deleteTodo = async (id) => {
+  const response = await fetch(`${API_URL}/${id}`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) throw new Error('Failed to delete todo');
+  return response.json();
+};
+```
+
+### Step 4: Build the Main `App.jsx` Component
+
+This is where all the TanStack Query magic happens. We will use `useQuery` for our GET request and `useMutation` for the POST, PUT, and DELETE requests.
+
+Replace the entire content of `src/App.jsx` with this code:
+
+```jsx
+// src/App.jsx
+import React, { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { fetchTodos, addTodo, updateTodo, deleteTodo } from './api';
+import './App.css';
+
+function App() {
+  const [newTodoTitle, setNewTodoTitle] = useState('');
+  const queryClient = useQueryClient();
+
+  // 1. READ (GET) Todos
+  const { data: todos, isLoading, isError, error } = useQuery({
+    queryKey: ['todos'],
+    queryFn: fetchTodos,
+  });
+
+  // --- MUTATIONS ---
+
+  // 2. CREATE (POST) a Todo
+  const addMutation = useMutation({
+    mutationFn: addTodo,
+    onSuccess: () => {
+      // Invalidate and refetch the 'todos' query to update the list
+      queryClient.invalidateQueries({ queryKey: ['todos'] });
+    },
+  });
+
+  // 3. UPDATE (PUT) a Todo
+  const updateMutation = useMutation({
+    mutationFn: updateTodo,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['todos'] });
+    },
+  });
+
+  // 4. DELETE a Todo
+  const deleteMutation = useMutation({
+    mutationFn: deleteTodo,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['todos'] });
+    },
+  });
+
+  // --- EVENT HANDLERS ---
+
+  const handleAddTodo = (e) => {
+    e.preventDefault();
+    if (!newTodoTitle.trim()) return;
+    addMutation.mutate({
+      userId: 1,
+      title: newTodoTitle,
+      completed: false,
+    });
+    setNewTodoTitle('');
+  };
+  
+  const handleToggleComplete = (todo) => {
+    updateMutation.mutate({ ...todo, completed: !todo.completed });
+  };
+
+  const handleDeleteTodo = (id) => {
+    deleteMutation.mutate(id);
+  };
+
+  // --- RENDER LOGIC ---
+
+  if (isLoading) return <div className="loading">Loading...</div>;
+  if (isError) return <div className="error">Error: {error.message}</div>;
+
+  return (
+    <div className="container">
+      <h1>Todo List</h1>
+      
+      {/* Add Todo Form */}
+      <form onSubmit={handleAddTodo} className="add-todo-form">
+        <input
+          type="text"
+          value={newTodoTitle}
+          onChange={(e) => setNewTodoTitle(e.target.value)}
+          placeholder="Add a new todo"
+          disabled={addMutation.isPending}
+        />
+        <button type="submit" disabled={addMutation.isPending}>
+          {addMutation.isPending ? 'Adding...' : 'Add Todo'}
+        </button>
+      </form>
+
+      {/* Todo List */}
+      <ul className="todo-list">
+        {todos.map((todo) => (
+          <li key={todo.id} className={todo.completed ? 'completed' : ''}>
+            <span onClick={() => handleToggleComplete(todo)}>
+              {todo.title}
+            </span>
+            <button
+              onClick={() => handleDeleteTodo(todo.id)}
+              disabled={deleteMutation.isPending}
+            >
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default App;
+```
+### Key Concepts in `App.jsx`
+
+*   **`useQueryClient()`:** This hook gives us access to the query client instance, which holds the cache.
+*   **`useQuery`:** Used for `GET`. It fetches the initial list of todos. Its state (`isLoading`, `isError`) controls the main UI.
+*   **`useMutation`:** Used for `POST`, `PUT`, and `DELETE`.
+    *   `mutationFn`: The API function to call.
+    *   `onSuccess`: This is the crucial part. After a mutation succeeds, we call `queryClient.invalidateQueries({ queryKey: ['todos'] })`. This tells TanStack Query that the data for the `['todos']` key is stale. TanStack Query then **automatically refetches the data**, and our UI updates seamlessly.
+    *   `mutate`: The function we call to trigger the mutation.
+    *   `isPending`: A boolean that tells us if a mutation is currently in progress, which we use to disable buttons and show loading states.
+
+### Step 5: Add Styling
+
+Add some CSS to make the application look clean and functional.
+
+#### `src/index.css`
+```css
+body {
+  margin: 0;
+  font-family: sans-serif;
+  background-color: #f0f2f5;
+  color: #333;
+}
+```
+
+#### `src/App.css`
+```css
+.container {
+  max-width: 600px;
+  margin: 2rem auto;
+  padding: 2rem;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+h1 {
+  text-align: center;
+  color: #1e3a8a;
+}
+
+.loading, .error {
+  text-align: center;
+  font-size: 1.2rem;
+  padding: 2rem;
+}
+.error { color: #d9534f; }
+
+.add-todo-form {
+  display: flex;
+  margin-bottom: 2rem;
+  gap: 10px;
+}
+
+.add-todo-form input {
+  flex-grow: 1;
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 1rem;
+}
+
+.add-todo-form button {
+  padding: 10px 15px;
+  border: none;
+  background-color: #2563eb;
+  color: white;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 1rem;
+}
+
+.add-todo-form button:disabled {
+  background-color: #93c5fd;
+}
+
+.todo-list {
+  list-style: none;
+  padding: 0;
+}
+
+.todo-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem;
+  border-bottom: 1px solid #eee;
+}
+
+.todo-list li:last-child {
+  border-bottom: none;
+}
+
+.todo-list li span {
+  cursor: pointer;
+  flex-grow: 1;
+}
+
+.todo-list li.completed span {
+  text-decoration: line-through;
+  color: #888;
+}
+
+.todo-list li button {
+  padding: 5px 10px;
+  border: none;
+  background-color: #ef4444;
+  color: white;
+  border-radius: 4px;
+  cursor: pointer;
+  margin-left: 1rem;
+}
+
+.todo-list li button:disabled {
+  background-color: #fca5a5;
+}
+```
+
+### Step 6: Run the App
+
+You're all done! Run the development server from your terminal:
+
+```bash
+npm run dev
+```
+
+Open your browser to the local URL. You can now add, update (by clicking the text), and delete todos, and the UI will update automatically after each action. Open the React Query Devtools to see how queries are invalidated and refetched in real-time.
+***
