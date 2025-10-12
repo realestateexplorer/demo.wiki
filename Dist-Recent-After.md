@@ -6038,3 +6038,430 @@ npm run dev
 
 Open your browser to the local URL. You can now add, update (by clicking the text), and delete todos, and the UI will update automatically after each action. Open the React Query Devtools to see how queries are invalidated and refetched in real-time.
 ***
+provide React/Vite code for custom hook to handle API GET and POST calls
+***
+Of course! Here is a comprehensive guide to creating a custom React hook for handling API calls in a Vite project. We'll build a generic `useApi` hook and then create specialized `useGet` and `usePost` hooks on top of it for convenience.
+
+This solution will cover:
+1.  A flexible, reusable `useApi` hook.
+2.  Specialized `useGet` and `usePost` hooks for common use cases.
+3.  A full example component demonstrating how to use them.
+4.  A TypeScript version for improved type safety.
+
+---
+
+### 1. Project Setup (If you're starting from scratch)
+
+If you don't have a project, create one quickly with Vite:
+
+```bash
+npm create vite@latest my-api-hook-app -- --template react
+cd my-api-hook-app
+npm install
+npm run dev
+```
+
+### 2. The Custom API Hook (`useApi.js`)
+
+Create a new folder `src/hooks` and inside it, a file named `useApi.js`. This hook will be the core of our API logic.
+
+#### `src/hooks/useApi.js`
+
+```javascript
+import { useState, useCallback } from 'react';
+
+export const useApi = () => {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  // useCallback ensures the function isn't recreated on every render
+  const request = useCallback(async ({ url, method = 'GET', body = null, headers = {} }) => {
+    setLoading(true);
+    setError(null);
+    setData(null);
+
+    const defaultHeaders = {
+      'Content-Type': 'application/json',
+      ...headers,
+    };
+
+    const config = {
+      method,
+      headers: defaultHeaders,
+      body: body ? JSON.stringify(body) : null,
+    };
+
+    try {
+      const response = await fetch(url, config);
+
+      // Check if the response is ok (status in the range 200-299)
+      if (!response.ok) {
+        // Try to parse error response body
+        const errorData = await response.json().catch(() => ({
+          message: 'An unknown error occurred.',
+        }));
+        throw { message: errorData.message || response.statusText, status: response.status };
+      }
+
+      // Handle 204 No Content response
+      if (response.status === 204) {
+        setData(null); // Or true, depending on what you want to signify success
+      } else {
+        const result = await response.json();
+        setData(result);
+        return result; // Return data on success
+      }
+
+    } catch (err) {
+      setError(err);
+      console.error("API Hook Error:", err);
+      throw err; // Re-throw error to be caught by the caller if needed
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  return { data, error, loading, request };
+};
+```
+
+### 3. Specialized Hooks (`useGet` and `usePost`)
+
+While `useApi` is flexible, it's often more convenient to have hooks tailored for specific HTTP methods. Let's create these in the same file.
+
+#### Add to `src/hooks/useApi.js`
+
+```javascript
+import { useState, useCallback, useEffect } from 'react';
+
+// ... (paste the useApi hook code from above here) ...
+
+/**
+ * A specialized hook for GET requests that runs on component mount.
+ * @param {string} url - The URL to fetch data from.
+ * @param {object} options - Optional fetch options like headers.
+ */
+export const useGet = (url, options = {}) => {
+  const { data, error, loading, request } = useApi();
+
+  useEffect(() => {
+    // Only fetch if a URL is provided
+    if (url) {
+      request({ url, ...options });
+    }
+    // The dependency array ensures this effect runs when the URL changes.
+    // `request` is memoized by useCallback, so it won't cause re-renders.
+  }, [url, request]);
+
+  return { data, error, loading };
+};
+
+
+/**
+ * A specialized hook for POST requests.
+ * Returns a function to trigger the post request.
+ */
+export const usePost = () => {
+  const { data, error, loading, request } = useApi();
+
+  const postData = useCallback(
+    async (url, body, options = {}) => {
+      return request({ url, method: 'POST', body, ...options });
+    },
+    [request]
+  );
+
+  return { data, error, loading, postData };
+};
+
+```
+
+### 4. Example Usage in a React Component
+
+Now let's see how to use these hooks in a component. We'll use a public API like `jsonplaceholder` for this example.
+
+#### `src/App.jsx`
+
+```jsx
+import React, { useState } from 'react';
+import { useGet, usePost } from './hooks/useApi';
+import './App.css';
+
+function App() {
+  // --- GET Example: Fetch a list of posts ---
+  const {
+    data: posts,
+    loading: postsLoading,
+    error: postsError,
+  } = useGet('https://jsonplaceholder.typicode.com/posts?_limit=5');
+
+  // --- POST Example: Create a new post ---
+  const {
+    data: newPost,
+    loading: newPostLoading,
+    error: newPostError,
+    postData,
+  } = usePost();
+
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+
+  const handleCreatePost = async (e) => {
+    e.preventDefault();
+    try {
+      const result = await postData('https://jsonplaceholder.typicode.com/posts', {
+        title,
+        body,
+        userId: 1,
+      });
+      console.log('Post created successfully:', result);
+      // Clear form or show success message
+      setTitle('');
+      setBody('');
+    } catch (err) {
+      console.error('Failed to create post:', err);
+      // Error is already handled in the hook's state, but you can add more logic here
+    }
+  };
+
+  return (
+    <div className="container">
+      <h1>Custom API Hooks Demo</h1>
+
+      {/* GET Section */}
+      <section>
+        <h2>Fetched Posts (useGet)</h2>
+        {postsLoading && <p>Loading posts...</p>}
+        {postsError && <p className="error">Error fetching posts: {postsError.message}</p>}
+        {posts && (
+          <ul>
+            {posts.map((post) => (
+              <li key={post.id}>{post.title}</li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <hr />
+
+      {/* POST Section */}
+      <section>
+        <h2>Create a New Post (usePost)</h2>
+        <form onSubmit={handleCreatePost}>
+          <input
+            type="text"
+            placeholder="Post Title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+          />
+          <textarea
+            placeholder="Post Body"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            required
+          />
+          <button type="submit" disabled={newPostLoading}>
+            {newPostLoading ? 'Creating...' : 'Create Post'}
+          </button>
+        </form>
+        {newPostError && <p className="error">Error creating post: {newPostError.message}</p>}
+        {newPost && (
+          <div className="success">
+            <h4>Post Created Successfully!</h4>
+            <p>ID: {newPost.id}</p>
+            <p>Title: {newPost.title}</p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export default App;
+```
+
+#### Add some basic styling in `src/App.css`:
+```css
+.container {
+  font-family: sans-serif;
+  max-width: 800px;
+  margin: 2rem auto;
+  padding: 1rem;
+}
+section {
+  margin-bottom: 2rem;
+}
+.error {
+  color: red;
+  background-color: #ffeeee;
+  padding: 0.5rem;
+  border-radius: 4px;
+}
+.success {
+  color: green;
+  background-color: #eeffee;
+  padding: 0.5rem;
+  border-radius: 4px;
+}
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+input, textarea {
+  padding: 0.5rem;
+  font-size: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+button {
+  padding: 0.75rem;
+  font-size: 1rem;
+  cursor: pointer;
+  background-color: #007bff;
+  color: white;
+  border: none;
+  border-radius: 4px;
+}
+button:disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
+}
+```
+
+---
+
+### 5. TypeScript Version (`useApi.ts`)
+
+For better type-safety and developer experience, here's the same hook written in TypeScript. Rename your hook file to `useApi.ts` and your component to `App.tsx`.
+
+#### `src/hooks/useApi.ts`
+
+```typescript
+import { useState, useCallback } from 'react';
+
+// Define the shape of the error object
+interface ApiError {
+  message: string;
+  status?: number;
+}
+
+// Define the arguments for the request function
+interface RequestArgs {
+  url: string;
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
+  body?: Record<string, any> | null;
+  headers?: Record<string, string>;
+}
+
+// ---- The Generic useApi Hook ----
+export const useApi = <T,>() => {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+
+  const request = useCallback(async ({ url, method = 'GET', body = null, headers = {} }: RequestArgs): Promise<T> => {
+    setLoading(true);
+    setError(null);
+    setData(null);
+
+    const defaultHeaders = {
+      'Content-Type': 'application/json',
+      ...headers,
+    };
+
+    const config: RequestInit = {
+      method,
+      headers: defaultHeaders,
+      body: body ? JSON.stringify(body) : null,
+    };
+
+    try {
+      const response = await fetch(url, config);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({
+          message: 'An unknown error occurred.',
+        }));
+        const err = {
+          message: errorData.message || response.statusText,
+          status: response.status,
+        };
+        setError(err);
+        throw err;
+      }
+
+      if (response.status === 204) {
+        setData(null as T);
+        return null as T;
+      }
+      
+      const result: T = await response.json();
+      setData(result);
+      return result;
+
+    } catch (err: any) {
+      if (!error) { // Avoid overwriting specific API error
+        setError({ message: err.message || 'Network or parsing error' });
+      }
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, [error]);
+
+  return { data, error, loading, request };
+};
+
+// ---- Specialized useGet Hook ----
+export const useGet = <T,>(url: string, options: Omit<RequestArgs, 'url' | 'method'> = {}) => {
+  const { data, error, loading, request } = useApi<T>();
+
+  useEffect(() => {
+    if (url) {
+      request({ url, ...options });
+    }
+  }, [url, request]); // Note: `options` is not in the dep array. For deep object comparison, you might need use-deep-compare-effect or stringify.
+
+  return { data, error, loading };
+};
+
+
+// ---- Specialized usePost Hook ----
+export const usePost = <T, B extends Record<string, any>>() => {
+  const { data, error, loading, request } = useApi<T>();
+
+  const postData = useCallback(
+    async (url: string, body: B, options: Omit<RequestArgs, 'url' | 'method' | 'body'> = {}) => {
+      return request({ url, method: 'POST', body, ...options });
+    },
+    [request]
+  );
+
+  return { data, error, loading, postData };
+};
+
+```
+
+To use the TypeScript version in your component, you can provide the expected data types:
+
+```tsx
+// In App.tsx
+
+interface Post {
+  id: number;
+  userId: number;
+  title: string;
+  body: string;
+}
+
+// Provide the type to the hooks
+const { data: posts } = useGet<Post[]>('https://...');
+const { data: newPost, postData } = usePost<Post, Omit<Post, 'id'>>();
+
+// ... rest of the component
+```
+This tells TypeScript what `data` will look like, giving you excellent autocompletion and type checking.
+***
