@@ -36,6 +36,12 @@ OpenEducation
 
 [React Full Course for free ⚛️ (2024)](https://www.youtube.com/watch?v=CgkZ7MvWUAA&t=42s)
 
+[Austin Davis](https://www.youtube.com/@AustinDavisTech)
+
+[TanStack Query - How to become a React Query God](https://www.youtube.com/watch?v=mPaCnwpFvZY)
+
+[TanStack Query - How to Master God-Tier React Query](https://www.youtube.com/watch?v=KkxPtimqaew)
+
 ***
 github with the C# code for .Net core API implementation of CRUD operations on SQL server and React fronten
 ***
