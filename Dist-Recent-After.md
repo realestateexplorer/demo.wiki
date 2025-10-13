@@ -6465,3 +6465,293 @@ const { data: newPost, postData } = usePost<Post, Omit<Post, 'id'>>();
 ```
 This tells TypeScript what `data` will look like, giving you excellent autocompletion and type checking.
 ***
+provide React/Vite code to add jwt token to tenstack query
+***
+Of course! Adding a JWT token to every request is a fundamental requirement for most modern web apps. TanStack Query (formerly React Query) provides elegant ways to handle this globally, so you don't have to add the token manually to every `useQuery` or `useMutation` call.
+
+The most robust and recommended approach is to pair TanStack Query with a dedicated data-fetching library like **Axios**, using its "interceptors" feature. This separates the concern of adding the token from your query logic.
+
+Here's a complete guide for a React/Vite project.
+
+### Summary of the Approach
+
+1.  **Store the JWT:** We'll create simple utility functions to get/set the JWT from `localStorage`.
+2.  **Create an Axios Instance:** We'll configure a central Axios instance.
+3.  **Use an Axios Request Interceptor:** This interceptor will automatically attach the JWT to the `Authorization` header of every outgoing request.
+4.  **Use an Axios Response Interceptor:** (Bonus) This interceptor will watch for `401 Unauthorized` responses to automatically log the user out.
+5.  **Configure TanStack Query:** We'll set a default `queryFn` that uses our configured Axios instance, making all `useQuery` calls automatically authenticated.
+6.  **Component Example:** We'll show how to use `useQuery` and `useMutation` seamlessly.
+
+---
+
+### Step 1: Project Setup & Installation
+
+First, set up a Vite project if you haven't already, and install the necessary libraries.
+
+```bash
+# Create a new Vite project
+npm create vite@latest my-auth-app -- --template react
+
+# Navigate into the project
+cd my-auth-app
+
+# Install dependencies
+npm install @tanstack/react-query axios
+
+# (Optional) For dev tools
+npm install @tanstack/react-query-devtools
+
+# Start the dev server
+npm run dev
+```
+
+---
+
+### Step 2: JWT Storage Utility
+
+Create a utility file to manage the token. This keeps the logic clean and centralized.
+
+#### `src/utils/auth.js`
+
+```javascript
+const TOKEN_KEY = 'my_app_token';
+
+export const authProvider = {
+  getToken: () => localStorage.getItem(TOKEN_KEY),
+  setToken: (token) => localStorage.setItem(TOKEN_KEY, token),
+  clearToken: () => localStorage.removeItem(TOKEN_KEY),
+  // A simple check to see if we have a token
+  isAuthenticated: () => !!localStorage.getItem(TOKEN_KEY),
+};
+```
+
+---
+
+### Step 3: Create the Configured Axios Instance
+
+This is the core of the solution. We create a single Axios instance that will be used throughout the app.
+
+#### `src/api/axiosInstance.js`
+
+```javascript
+import axios from 'axios';
+import { authProvider } from '../utils/auth';
+
+// Create an Axios instance
+const axiosInstance = axios.create({
+  // Replace this with your actual API base URL
+  baseURL: 'https://jsonplaceholder.typicode.com', // Example API
+});
+
+// Request Interceptor: Runs before each request is sent
+axiosInstance.interceptors.request.use(
+  (config) => {
+    // Get the token from our auth utility
+    const token = authProvider.getToken();
+    if (token) {
+      // If the token exists, add it to the Authorization header
+      config.headers['Authorization'] = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    // Handle request errors
+    return Promise.reject(error);
+  }
+);
+
+// Response Interceptor: Runs after a response is received
+axiosInstance.interceptors.response.use(
+  (response) => {
+    // Any status code that lie within the range of 2xx cause this function to trigger
+    return response;
+  },
+  (error) => {
+    // Any status codes that falls outside the range of 2xx cause this function to trigger
+    if (error.response && error.response.status === 401) {
+      // If we get a 401 Unauthorized response
+      console.log('Unauthorized, logging out...');
+      authProvider.clearToken();
+      // Redirect to login page
+      window.location.href = '/login'; // Or use React Router's navigate
+    }
+    return Promise.reject(error);
+  }
+);
+
+export default axiosInstance;
+```
+
+---
+
+### Step 4: Configure TanStack Query Provider
+
+Now, let's wire up TanStack Query in the main entry point of our app. We'll set a default `queryFn` that uses our new `axiosInstance`.
+
+#### `src/main.jsx`
+
+```jsx
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App.jsx';
+import './index.css';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
+import axiosInstance from './api/axiosInstance.js';
+
+// Default query function that uses our Axios instance
+const defaultQueryFn = async ({ queryKey }) => {
+  // queryKey is an array, by convention the first element is the URL
+  const { data } = await axiosInstance.get(queryKey[0]);
+  return data;
+};
+
+// Create a client
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      queryFn: defaultQueryFn,
+      // Global options for all queries
+      staleTime: 5 * (60 * 1000), // 5 minutes
+      cacheTime: 10 * (60 * 1000), // 10 minutes
+      retry: 2,
+    },
+  },
+});
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <App />
+      <ReactQueryDevtools initialIsOpen={false} />
+    </QueryClientProvider>
+  </React.StrictMode>
+);
+```
+**Explanation:**
+*   `defaultQueryFn`: This function will be used by `useQuery` by default.
+*   `queryKey[0]`: We establish a convention that the first element of the `queryKey` array for `useQuery` will be the API endpoint URL (e.g., `['/posts']`).
+*   `axiosInstance.get(...)`: We use our configured Axios instance, which will automatically add the JWT.
+
+---
+
+### Step 5: Putting It All Together in a Component
+
+Now, let's use `useQuery` and `useMutation` in our `App` component. The beauty of this setup is that the component doesn't need to know anything about tokens.
+
+#### `src/App.jsx`
+
+```jsx
+import React, { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { authProvider } from './utils/auth';
+import axiosInstance from './api/axiosInstance';
+import './App.css';
+
+// --- API Functions for Mutations ---
+// Note: Mutations need their own function, they don't use the defaultQueryFn
+const createPost = async (newPost) => {
+  const { data } = await axiosInstance.post('/posts', newPost);
+  return data;
+};
+
+function App() {
+  const queryClient = useQueryClient();
+  const [isLoggedIn, setIsLoggedIn] = useState(authProvider.isAuthenticated());
+
+  // --- Login/Logout Handlers ---
+  const handleLogin = () => {
+    // In a real app, this would come from a login API call
+    const fakeToken = 'dummy-jwt-token-12345';
+    authProvider.setToken(fakeToken);
+    setIsLoggedIn(true);
+  };
+
+  const handleLogout = () => {
+    authProvider.clearToken();
+    setIsLoggedIn(false);
+    // Important: Invalidate queries to clear sensitive data from the cache
+    queryClient.clear();
+  };
+
+  // --- TanStack Query Hooks ---
+  // The queryKey `['/posts?_limit=5']` is passed to our defaultQueryFn
+  const {
+    data: posts,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['/posts?_limit=5'],
+    // This query will only run if the user is logged in
+    enabled: isLoggedIn,
+  });
+
+  const createPostMutation = useMutation({
+    mutationFn: createPost,
+    onSuccess: (newPostData) => {
+      // Invalidate and refetch the posts query to show the new post
+      console.log('Successfully created post:', newPostData);
+      queryClient.invalidateQueries({ queryKey: ['/posts?_limit=5'] });
+      // Or, for optimistic updates:
+      // queryClient.setQueryData(['/posts?_limit=5'], (oldData) => [...oldData, newPostData]);
+    },
+    onError: (err) => {
+      console.error('Error creating post:', err);
+    }
+  });
+
+  const handleAddPost = () => {
+    createPostMutation.mutate({
+      title: 'A New Post!',
+      body: 'This is the body of the new post.',
+      userId: 1,
+    });
+  };
+
+  return (
+    <div className="container">
+      <h1>TanStack Query with JWT</h1>
+      <div className="auth-controls">
+        {isLoggedIn ? (
+          <button onClick={handleLogout}>Log Out</button>
+        ) : (
+          <button onClick={handleLogin}>Log In (Set Dummy Token)</button>
+        )}
+      </div>
+
+      <hr />
+
+      {!isLoggedIn ? (
+        <h2>Please log in to see the data.</h2>
+      ) : (
+        <section>
+          <h2>Protected Data (Posts)</h2>
+          {isLoading && <p>Loading...</p>}
+          {isError && <p className="error">Error: {error.message}</p>}
+          {posts && (
+            <ul>
+              {posts.map((post) => (
+                <li key={post.id}>{post.title}</li>
+              ))}
+            </ul>
+          )}
+          <button
+            onClick={handleAddPost}
+            disabled={createPostMutation.isLoading}
+          >
+            {createPostMutation.isLoading ? 'Adding Post...' : 'Add New Post'}
+          </button>
+          {createPostMutation.isSuccess && <p className="success">Post added!</p>}
+          {createPostMutation.isError && <p className="error">Failed to add post.</p>}
+        </section>
+      )}
+    </div>
+  );
+}
+
+export default App;
+```
+
+This setup provides a clean, scalable, and maintainable way to handle authentication across your entire application with TanStack Query.
+***
