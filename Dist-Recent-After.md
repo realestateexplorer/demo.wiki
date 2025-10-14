@@ -6755,3 +6755,302 @@ export default App;
 
 This setup provides a clean, scalable, and maintainable way to handle authentication across your entire application with TanStack Query.
 ***
+provide React/Vite code to add jwt token to tenstack query with fetch API call
+***
+Of course. While Axios with interceptors is a very common pattern, you can absolutely achieve the same level of clean, centralized logic using the native **Fetch API**.
+
+The key is to create a custom **wrapper function** around `fetch`. This wrapper will act as our "interceptor," adding the JWT token and handling common logic before any request is made. This keeps your TanStack Query code clean and unaware of the underlying authentication mechanism.
+
+Here is the complete guide for a React/Vite project using TanStack Query and the Fetch API.
+
+### Summary of the Approach
+
+1.  **Store the JWT:** Use a simple utility to manage the token in `localStorage`.
+2.  **Create a Fetch Wrapper (`apiClient`):** This is the core of the solution. A single function that wraps `fetch` to automatically add headers, handle base URLs, and most importantly, correctly process responses and errors.
+3.  **Configure TanStack Query:** Set a global `defaultQueryFn` that uses our custom fetch wrapper.
+4.  **Component Example:** Show how `useQuery` and `useMutation` work seamlessly with this setup.
+
+---
+
+### Step 1: Project Setup & Installation
+
+If you're starting a new project, create it and install the dependencies.
+
+```bash
+# Create a new Vite project
+npm create vite@latest my-fetch-app -- --template react
+
+# Navigate into the project
+cd my-fetch-app
+
+# Install dependencies
+npm install @tanstack/react-query
+
+# (Optional) For dev tools
+npm install @tanstack/react-query-devtools
+
+# Start the dev server
+npm run dev
+```
+
+---
+
+### Step 2: JWT Storage Utility
+
+This part is identical to the Axios approach. We need a way to get and set the token.
+
+#### `src/utils/auth.js`
+
+```javascript
+const TOKEN_KEY = 'my_app_token';
+
+export const authProvider = {
+  getToken: () => localStorage.getItem(TOKEN_KEY),
+  setToken: (token) => localStorage.setItem(TOKEN_KEY, token),
+  clearToken: () => localStorage.removeItem(TOKEN_KEY),
+  isAuthenticated: () => !!localStorage.getItem(TOKEN_KEY),
+};
+```
+
+---
+
+### Step 3: Create the Custom Fetch Wrapper (`apiClient`)
+
+This is the replacement for the configured Axios instance. It's a function that standardizes all our `fetch` calls.
+
+#### `src/api/apiClient.js`
+
+```javascript
+import { authProvider } from '../utils/auth';
+
+const BASE_URL = 'https://jsonplaceholder.typicode.com'; // Your API base URL
+
+/**
+ * A custom fetch wrapper to handle JWT, headers, and error handling.
+ * @param {string} endpoint - The API endpoint to call (e.g., '/posts').
+ * @param {object} options - Configuration object for the fetch call (method, body, etc.).
+ */
+export async function apiClient(endpoint, { body, ...customOptions } = {}) {
+  const token = authProvider.getToken();
+
+  const headers = {
+    'Content-Type': 'application/json',
+  };
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const config = {
+    method: body ? 'POST' : 'GET', // Default to GET if no body, POST if body
+    ...customOptions,
+    headers: {
+      ...headers,
+      ...customOptions.headers,
+    },
+  };
+
+  if (body) {
+    config.body = JSON.stringify(body);
+  }
+
+  let data;
+  try {
+    const response = await fetch(BASE_URL + endpoint, config);
+
+    // fetch doesn't throw on 4xx or 5xx errors, so we have to check for it.
+    if (!response.ok) {
+      // Try to parse the error response for a message
+      const errorData = await response.json().catch(() => ({
+        message: 'An unknown error occurred.',
+      }));
+      const error = {
+        message: errorData.message || response.statusText,
+        status: response.status,
+      };
+      // For the 401 Unauthorized case, you can add specific logic here
+      if (response.status === 401) {
+        console.error('Unauthorized request. Logging out.');
+        authProvider.clearToken();
+        window.location.assign('/login'); // Redirect to login
+      }
+      return Promise.reject(error);
+    }
+
+    // Handle 204 No Content response
+    if (response.status === 204) {
+      return null;
+    }
+
+    data = await response.json();
+    return data;
+  } catch (error) {
+    // This catches network errors and errors from the !response.ok block
+    console.error('API Client Error:', error);
+    return Promise.reject(error);
+  }
+}
+```
+**Key points about this wrapper:**
+*   It automatically gets the token and adds the `Authorization` header.
+*   It prepends the `BASE_URL`.
+*   **Crucially**, it checks `response.ok` and rejects the promise if the status code is an error (e.g., 401, 404, 500). This is something you *must* do manually with `fetch`.
+*   It includes specific logic for a `401 Unauthorized` error.
+
+---
+
+### Step 4: Configure TanStack Query Provider
+
+Now, in `main.jsx`, we'll set the `defaultQueryFn` to use our new `apiClient` function.
+
+#### `src/main.jsx`
+
+```jsx
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App.jsx';
+import './index.css';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
+import { apiClient } from './api/apiClient.js';
+
+// Define the default query function
+const defaultQueryFn = async ({ queryKey }) => {
+  // queryKey[0] should be the API endpoint
+  const endpoint = queryKey[0];
+  // Pass the rest of the queryKey as options if needed, but for simple GET, this is enough.
+  return apiClient(endpoint);
+};
+
+// Create a client
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      queryFn: defaultQueryFn,
+      staleTime: 1000 * 60 * 5, // 5 minutes
+    },
+  },
+});
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <App />
+      <ReactQueryDevtools initialIsOpen={false} />
+    </QueryClientProvider>
+  </React.StrictMode>
+);
+```
+
+---
+
+### Step 5: Example Component Usage
+
+The component code looks almost identical to the Axios version, which is the goal! The UI components are completely decoupled from the data-fetching implementation.
+
+#### `src/App.jsx`
+
+```jsx
+import React, { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { authProvider } from './utils/auth';
+import { apiClient } from './api/apiClient'; // Import apiClient for mutations
+import './App.css';
+
+// --- API Function for Mutations ---
+// Mutations need their own function, they don't use the defaultQueryFn.
+// This function uses our apiClient wrapper.
+const createPost = (newPost) => {
+  return apiClient('/posts', { body: newPost }); // method is inferred as POST
+};
+
+function App() {
+  const queryClient = useQueryClient();
+  const [isLoggedIn, setIsLoggedIn] = useState(authProvider.isAuthenticated());
+
+  // --- Login/Logout Handlers ---
+  const handleLogin = () => {
+    const fakeToken = 'dummy-jwt-token-using-fetch';
+    authProvider.setToken(fakeToken);
+    setIsLoggedIn(true);
+  };
+
+  const handleLogout = () => {
+    authProvider.clearToken();
+    setIsLoggedIn(false);
+    queryClient.clear(); // Clear all query cache on logout
+  };
+
+  // --- TanStack Query Hooks ---
+  // The queryKey is `['/posts?_limit=5']`. This string is passed to our apiClient.
+  const {
+    data: posts,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['/posts?_limit=5'],
+    enabled: isLoggedIn, // Only run the query if logged in
+  });
+
+  const createPostMutation = useMutation({
+    mutationFn: createPost,
+    onSuccess: (newPostData) => {
+      console.log('Successfully created post:', newPostData);
+      // Invalidate and refetch the posts query to show the new post
+      queryClient.invalidateQueries({ queryKey: ['/posts?_limit=5'] });
+    },
+    onError: (err) => {
+      console.error('Error creating post:', err.message);
+    },
+  });
+
+  const handleAddPost = () => {
+    createPostMutation.mutate({
+      title: 'A New Post with Fetch!',
+      body: 'This was created using the native Fetch API.',
+      userId: 1,
+    });
+  };
+
+  return (
+    <div className="container">
+      <h1>TanStack Query with JWT & Fetch API</h1>
+      <div className="auth-controls">
+        {isLoggedIn ? (
+          <button onClick={handleLogout}>Log Out</button>
+        ) : (
+          <button onClick={handleLogin}>Log In (Set Dummy Token)</button>
+        )}
+      </div>
+      <hr />
+      {!isLoggedIn ? (
+        <h2>Please log in to see the data.</h2>
+      ) : (
+        <section>
+          <h2>Protected Data (Posts)</h2>
+          {isLoading && <p>Loading...</p>}
+          {isError && <p className="error">Error: {error.message}</p>}
+          {posts && (
+            <ul>
+              {posts.map((post) => (
+                <li key={post.id}>{post.title}</li>
+              ))}
+            </ul>
+          )}
+          <button onClick={handleAddPost} disabled={createPostMutation.isLoading}>
+            {createPostMutation.isLoading ? 'Adding Post...' : 'Add New Post'}
+          </button>
+          {createPostMutation.isSuccess && <p className="success">Post added!</p>}
+          {createPostMutation.isError && <p className="error">Failed to add post: {createPostMutation.error.message}</p>}
+        </section>
+      )}
+    </div>
+  );
+}
+
+export default App;
+
+```
+This approach gives you a robust, centralized, and dependency-free way to handle authenticated API calls with TanStack Query.
+***
