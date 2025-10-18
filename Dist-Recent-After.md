@@ -7503,3 +7503,129 @@ app.Run("http://localhost:5001"); // Run on a specific port
 
 This demonstrates that your gateway is successfully caching responses in Redis.
 ***
+explain docebo power user category and how to check user category in docebo API call
+***
+Of course! Let's break down the Docebo Power User category and then walk through exactly how to identify a user's category using the Docebo API.
+
+---
+
+### Part 1: Explaining the Docebo Power User Category
+
+A **Power User** in Docebo is a special user role that sits between a regular **User (Learner)** and a full **Superadmin**. It's designed to delegate administrative tasks without granting full control over the entire platform.
+
+Think of it like this:
+*   **Superadmin:** The platform owner. Can see and do everything.
+*   **Power User:** A team lead, department manager, or regional trainer. Can manage a specific, assigned group of users and a specific set of courses.
+*   **User (Learner):** The end-user. Can only take courses and view their own progress.
+
+#### Key Characteristics of a Power User
+
+1.  **Scoped Permissions:** The core concept of a Power User is their "scope." They don't have access to all users or all content. Their permissions are restricted to users assigned to specific branches of the organizational chart that they are configured to manage.
+
+2.  **Delegated Management:** Power Users are created to offload work from Superadmins. Common tasks they perform include:
+    *   **User Management:** Creating new users, editing existing user profiles, and deactivating users *only within their assigned branches*.
+    *   **Enrollment Management:** Enrolling their assigned users into courses, managing course deadlines, and tracking their progress.
+    *   **Reporting:** Running reports to see the learning activity and progress of *their users only*. They cannot see data for users outside their scope.
+    *   **Course & Content Management (Optional):** Depending on their profile settings, they might be able to manage specific courses or upload content to a central repository.
+    *   **Coaching & Evaluations:** A manager (as a Power User) can be assigned to perform on-the-job evaluations or skills observations for their direct reports using Docebo's Coach & Share module.
+
+#### Why are Power Users useful?
+
+*   **Scalability:** In a large organization, it's impossible for a few Superadmins to manage thousands of users. Power Users distribute the workload.
+*   **Relevance:** A department manager knows best what training their team needs. They can manage enrollments more effectively than a central administrator.
+*   **Security & Organization:** It prevents people from having more access than they need. A sales manager doesn't need to see the R&D team's training data, and a Power User profile enforces this separation.
+*   **Extended Enterprise:** If you train external partners or customers, you can make someone at the partner company a Power User to manage their own company's learners.
+
+In summary, a **Power User is a limited administrator** who manages a defined subset of users and/or content.
+
+---
+
+### Part 2: How to Check User Category in a Docebo API Call
+
+To determine a user's category (User, Power User, or Superadmin) via the API, you need to look at the `level` property in the user object. This is the most reliable and direct way.
+
+#### The Key: The `level` Field
+
+Docebo uses a numeric `level` to define the user's role. The most common levels are:
+*   `level: 7` = **Superadmin**
+*   `level: 3` = **Power User**
+*   `level: 6` = **User / Learner**
+
+#### The API Endpoint
+
+You will use the `GET /manage/v1/user/{user_id}` endpoint to retrieve the details for a single user.
+
+#### Step-by-Step Guide
+
+Here's how to make the call and interpret the results.
+
+**Prerequisites:**
+*   **Your Docebo Domain:** e.g., `https://mycompany.docebosaas.com`
+*   **API Credentials (Client ID & Client Secret):** You get these by creating an API App in `Admin Menu -> API and SSO`.
+*   **A Bearer Token:** You must first authenticate to get a temporary access token.
+*   **The `user_id`:** The unique ID of the user you want to check.
+
+**Step 1: Get an Access Token**
+
+Make a `POST` request to the `/oauth2/token` endpoint.
+
+**Example using `cURL`:**
+```bash
+curl --location --request POST 'https://YOUR_LMS_URL/oauth2/token' \
+--header 'Content-Type: application/x-www-form-urlencoded' \
+--data-urlencode 'client_id=YOUR_CLIENT_ID' \
+--data-urlencode 'client_secret=YOUR_CLIENT_SECRET' \
+--data-urlencode 'grant_type=client_credentials' \
+--data-urlencode 'scope=api'
+```
+This will return a JSON response with your `access_token`.
+
+```json
+{
+    "access_token": "a1b2c3d4e5f6g7h8i9j0...",
+    "expires_in": 3600,
+    "token_type": "Bearer",
+    "scope": "api"
+}
+```
+
+**Step 2: Get User Details**
+
+Now, use the `access_token` from Step 1 to make a `GET` request to the user management endpoint. Replace `{user_id}` with the actual ID of the user.
+
+**Example using `cURL`:**
+```bash
+curl --location --request GET 'https://YOUR_LMS_URL/manage/v1/user/123' \
+--header 'Authorization: Bearer a1b2c3d4e5f6g7h8i9j0...'
+```
+*(Here, we are checking the user with `user_id = 123`)*
+
+**Step 3: Analyze the JSON Response**
+
+The API will return a JSON object with all the user's details. Look for the `level` property.
+
+**Example Response for a Power User:**
+
+```json
+{
+    "data": {
+        "id": 123,
+        "userid": "manager.joe",
+        "email": "manager.joe@example.com",
+        "first_name": "Joe",
+        "last_name": "Manager",
+        "level": 3,  // <--- THIS IS THE KEY!
+        "is_superadmin": false,
+        "usertype": "internal",
+        "language": "english"
+        // ... many other fields
+    },
+    "version": "1.0.0"
+}
+```
+
+**Interpretation:**
+*   If you see `"level": 3`, the user is a **Power User**.
+*   If you see `"level": 7`, the user is a **Superadmin**. (The `"is_superadmin": true` field will also be present).
+*   If you see `"level": 6`, the user is a standard **User/Learner**.
+***
