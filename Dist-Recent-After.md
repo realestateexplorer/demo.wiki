@@ -7629,3 +7629,415 @@ The API will return a JSON object with all the user's details. Look for the `lev
 *   If you see `"level": 7`, the user is a **Superadmin**. (The `"is_superadmin": true` field will also be present).
 *   If you see `"level": 6`, the user is a standard **User/Learner**.
 ***
+create .Net core web API for Docebo LMS API handling that that is accessible only for docebo Power users and provides  JWT token on power user request
+***
+Of course. This is an excellent use case for creating a secure middleware API.
+
+Here is a complete guide to building a .NET 6+ Web API that acts as a secure gateway to Docebo. It will only allow Docebo Power Users to authenticate, and upon successful verification, it will issue its own JWT (JSON Web Token) for securing subsequent requests to your API.
+
+### Conceptual Flow
+
+1.  **User Initiates Login:** The Power User, in a front-end application, clicks a "Login with Docebo" button.
+2.  **Redirect to Docebo:** The front-end redirects the user to the Docebo authorization URL.
+3.  **Docebo Authenticates:** The user logs into Docebo (if they aren't already) and authorizes your application.
+4.  **Callback to Your API:** Docebo redirects the user back to a specific endpoint in your .NET API, providing a temporary `authorization_code`.
+5.  **Your API Verifies the User:**
+    *   Your API takes the `authorization_code` and exchanges it with Docebo for an `access_token` (this token represents the logged-in user).
+    *   It then uses this `access_token` to call the Docebo `/manage/v1/user/me` endpoint to get the user's details.
+    *   **Crucially, it checks if the `level` property in the user's details is `3` (Power User).**
+6.  **Your API Issues a JWT:**
+    *   If the user is a Power User, your API generates its own JWT containing claims about the user (like their Docebo User ID, username, etc.).
+    *   If the user is *not* a Power User, it returns an "Unauthorized" error.
+7.  **Client Stores JWT:** The front-end application receives and stores this new JWT.
+8.  **Client Accesses Protected Routes:** For all future requests to your API, the client includes this JWT in the `Authorization` header. Your API will validate this token on its own, without needing to contact Docebo again for every request.
+
+---
+
+### Step 1: Set up the Docebo OAuth 2.0 App
+
+Before you write any code, you need to register your API as an application within Docebo.
+
+1.  Log in to Docebo as a Superadmin.
+2.  Go to the **Admin Menu** (gear icon) -> **API and SSO**.
+3.  Click the **Add OAuth2 App** button.
+4.  Fill in the details:
+    *   **App Name:** My Secure API Gateway
+    *   **App Description:** API for Power User access.
+    *   **Client ID & Client Secret:** Docebo will generate these. **Copy them immediately and store them securely.**
+    *   **Grant Type:** Select **Authorization Code**.
+    *   **Redirect URI:** This is the most important part. It must be the full URL of the callback endpoint in your API. While developing, this will be a `localhost` address. For example: `https://localhost:7123/api/auth/docebo-callback`
+5.  Click **Save Changes**.
+
+---
+
+### Step 2: Create the .NET Core Web API Project
+
+1.  Open Visual Studio or use the .NET CLI:
+    ```bash
+    dotnet new webapi -n DoceboPowerUserApi
+    cd DoceboPowerUserApi
+    ```
+2.  Install necessary NuGet packages:
+    ```bash
+    dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer
+    dotnet add package System.IdentityModel.Tokens.Jwt
+    dotnet add package Newtonsoft.Json
+    ```
+
+---
+
+### Step 3: Configure `appsettings.json`
+
+Add the secrets and configuration values here. **Never hardcode secrets.** Use .NET User Secrets for local development.
+
+```json
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*",
+  "Docebo": {
+    "BaseUrl": "https://YOUR_LMS_URL",
+    "ClientId": "YOUR_DOCEBO_CLIENT_ID",
+    "ClientSecret": "YOUR_DOCEBO_CLIENT_SECRET",
+    "RedirectUri": "https://localhost:7123/api/auth/docebo-callback" // Must match Docebo App config
+  },
+  "Jwt": {
+    "Key": "A_VERY_LONG_AND_COMPLEX_SECRET_KEY_FOR_SIGNING_THE_TOKEN_GOES_HERE",
+    "Issuer": "https://localhost:7123", // Your API's URL
+    "Audience": "https://localhost:7123"
+  }
+}
+```
+
+---
+
+### Step 4: Create Models (DTOs)
+
+Create a `Models` folder and add these classes to represent data structures.
+
+**`DoceboTokenResponse.cs`**
+```csharp
+using Newtonsoft.Json;
+
+namespace DoceboPowerUserApi.Models
+{
+    public class DoceboTokenResponse
+    {
+        [JsonProperty("access_token")]
+        public string AccessToken { get; set; }
+
+        [JsonProperty("token_type")]
+        public string TokenType { get; set; }
+
+        [JsonProperty("expires_in")]
+        public int ExpiresIn { get; set; }
+
+        [JsonProperty("refresh_token")]
+        public string RefreshToken { get; set; }
+
+        [JsonProperty("scope")]
+        public string Scope { get; set; }
+    }
+}
+```
+
+**`DoceboUser.cs`**
+```csharp
+using Newtonsoft.Json;
+
+namespace DoceboPowerUserApi.Models
+{
+    // Represents the structure of the user object inside the "data" property
+    public class DoceboUser
+    {
+        [JsonProperty("id")]
+        public int Id { get; set; }
+
+        [JsonProperty("userid")]
+        public string Username { get; set; }
+
+        [JsonProperty("email")]
+        public string Email { get; set; }
+
+        [JsonProperty("first_name")]
+        public string FirstName { get; set; }
+
+        [JsonProperty("last_name")]
+        public string LastName { get; set; }
+        
+        // This is the critical property!
+        [JsonProperty("level")]
+        public int Level { get; set; } 
+    }
+
+    // Represents the overall API response from /user/me
+    public class DoceboUserResponse
+    {
+        [JsonProperty("data")]
+        public DoceboUser Data { get; set; }
+    }
+}
+```
+
+---
+
+### Step 5: Create the Authentication Controller
+
+This controller will handle the OAuth2 callback from Docebo.
+
+`Controllers/AuthController.cs`
+```csharp
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using DoceboPowerUserApi.Models;
+using System.Net.Http.Headers;
+using Newtonsoft.Json;
+using System.Text;
+using System.Security.Claims;
+using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
+
+namespace DoceboPowerUserApi.Controllers
+{
+    [ApiController]
+    [Route("api/[controller]")]
+    public class AuthController : ControllerBase
+    {
+        private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IConfiguration _configuration;
+        private const int PowerUserLevel = 3;
+
+        public AuthController(IHttpClientFactory httpClientFactory, IConfiguration configuration)
+        {
+            _httpClientFactory = httpClientFactory;
+            _configuration = configuration;
+        }
+
+        [HttpGet("docebo-callback")]
+        public async Task<IActionResult> DoceboCallback([FromQuery] string code)
+        {
+            if (string.IsNullOrEmpty(code))
+            {
+                return BadRequest("Authorization code is missing.");
+            }
+
+            try
+            {
+                // Step 1: Exchange authorization code for an access token
+                var doceboToken = await GetDoceboTokenFromCode(code);
+                if (doceboToken == null || string.IsNullOrEmpty(doceboToken.AccessToken))
+                {
+                    return Unauthorized("Failed to get access token from Docebo.");
+                }
+
+                // Step 2: Use the access token to get user info
+                var doceboUser = await GetDoceboUserInfo(doceboToken.AccessToken);
+                if (doceboUser == null)
+                {
+                    return Unauthorized("Failed to retrieve user information from Docebo.");
+                }
+
+                // Step 3: Check if the user is a Power User
+                if (doceboUser.Level != PowerUserLevel)
+                {
+                    // Forbid access if not a Power User
+                    return Forbid("Access denied. User is not a Power User.");
+                }
+
+                // Step 4: Generate our own JWT for the authenticated Power User
+                var internalJwt = GenerateInternalJwt(doceboUser);
+
+                return Ok(new { token = internalJwt });
+            }
+            catch (Exception ex)
+            {
+                // Log the exception
+                return StatusCode(500, "An internal error occurred during authentication.");
+            }
+        }
+
+        private async Task<DoceboTokenResponse> GetDoceboTokenFromCode(string code)
+        {
+            var httpClient = _httpClientFactory.CreateClient();
+            var config = _configuration.GetSection("Docebo");
+
+            var request = new HttpRequestMessage(HttpMethod.Post, $"{config["BaseUrl"]}/oauth2/token")
+            {
+                Content = new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["client_id"] = config["ClientId"],
+                    ["client_secret"] = config["ClientSecret"],
+                    ["grant_type"] = "authorization_code",
+                    ["code"] = code,
+                    ["redirect_uri"] = config["RedirectUri"]
+                })
+            };
+
+            var response = await httpClient.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+
+            var content = await response.Content.ReadAsStringAsync();
+            return JsonConvert.DeserializeObject<DoceboTokenResponse>(content);
+        }
+
+        private async Task<DoceboUser> GetDoceboUserInfo(string accessToken)
+        {
+            var httpClient = _httpClientFactory.CreateClient();
+            var baseUrl = _configuration["Docebo:BaseUrl"];
+
+            var request = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/manage/v1/user/me");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+            
+            var response = await httpClient.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+
+            var content = await response.Content.ReadAsStringAsync();
+            var userResponse = JsonConvert.DeserializeObject<DoceboUserResponse>(content);
+            return userResponse?.Data;
+        }
+
+        private string GenerateInternalJwt(DoceboUser user)
+        {
+            var jwtConfig = _configuration.GetSection("Jwt");
+            var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtConfig["Key"]));
+            var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
+
+            var claims = new[]
+            {
+                new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+                new Claim(JwtRegisteredClaimNames.Name, user.Username),
+                new Claim(JwtRegisteredClaimNames.Email, user.Email),
+                new Claim("docebo_level", user.Level.ToString()),
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            };
+
+            var token = new JwtSecurityToken(
+                issuer: jwtConfig["Issuer"],
+                audience: jwtConfig["Audience"],
+                claims: claims,
+                expires: DateTime.Now.AddHours(8),
+                signingCredentials: credentials);
+
+            return new JwtSecurityTokenHandler().WriteToken(token);
+        }
+    }
+}
+```
+
+---
+
+### Step 6: Create a Protected Controller for Testing
+
+This controller demonstrates how to secure an endpoint using the JWT your API generates.
+
+`Controllers/DataController.cs`
+```csharp
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+
+namespace DoceboPowerUserApi.Controllers
+{
+    [Authorize] // This attribute ensures only authenticated users can access this controller
+    [ApiController]
+    [Route("api/[controller]")]
+    public class DataController : ControllerBase
+    {
+        [HttpGet("me")]
+        public IActionResult GetMyData()
+        {
+            // We can access user claims from the JWT
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier); // This is the 'sub' claim
+            var username = User.FindFirstValue(ClaimTypes.Name);
+            var doceboLevel = User.FindFirstValue("docebo_level");
+
+            return Ok(new 
+            {
+                Message = $"Hello, {username}! You are an authenticated Power User.",
+                YourDoceboId = userId,
+                YourDoceboLevel = doceboLevel
+            });
+        }
+    }
+}
+```
+
+---
+
+### Step 7: Configure Services in `Program.cs`
+
+Finally, tie everything together by configuring dependency injection and authentication middleware.
+
+```csharp
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Add services to the container.
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+// Add HttpClientFactory for making calls to Docebo
+builder.Services.AddHttpClient();
+
+// Configure JWT Authentication for our own API's tokens
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        ValidIssuer = builder.Configuration["Jwt:Issuer"],
+        ValidAudience = builder.Configuration["Jwt:Audience"],
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]))
+    };
+});
+
+var app = builder.Build();
+
+// Configure the HTTP request pipeline.
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+
+// These must be in this order: Authentication first, then Authorization.
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+
+app.Run();
+```
+
+### How to Use It
+
+1.  **Start your API.**
+2.  Construct the Docebo authorization URL in your browser:
+    `https://YOUR_LMS_URL/oauth2/authorize?client_id=YOUR_CLIENT_ID&response_type=code&redirect_uri=https://localhost:7123/api/auth/docebo-callback`
+3.  Paste this URL into your browser. You will be redirected to the Docebo login page.
+4.  Log in as a **Power User**. Authorize the application.
+5.  Docebo will redirect you to `https://localhost:7123/api/auth/docebo-callback?code=...`
+6.  Your API will process this, verify you are a Power User, and return a JSON object with your API's JWT: `{ "token": "ey..." }`.
+7.  Copy this token.
+8.  Use a tool like Postman or Insomnia to make a `GET` request to `https://localhost:7123/api/data/me`.
+9.  In the request headers, add an `Authorization` header with the value `Bearer ey...` (paste your token).
+10. You should receive a `200 OK` response with the protected data. If you try to log in as a regular user, you'll get a `403 Forbidden` error. If you try to access the protected endpoint without a valid token, you'll get a `401 Unauthorized` error.
+***
