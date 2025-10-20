@@ -8041,3 +8041,528 @@ app.Run();
 9.  In the request headers, add an `Authorization` header with the value `Bearer ey...` (paste your token).
 10. You should receive a `200 OK` response with the protected data. If you try to log in as a regular user, you'll get a `403 Forbidden` error. If you try to access the protected endpoint without a valid token, you'll get a `401 Unauthorized` error.
 ***
+explain Docebo webhooks
+***
+Of course. Let's dive deep into Docebo Webhooks, explaining what they are, why they are so powerful, and how they work.
+
+---
+
+### The Core Concept: API Polling vs. Webhooks (The "Push" vs. "Pull" Analogy)
+
+To understand webhooks, it's best to first understand the alternative: API polling.
+
+*   **API Polling (Pull):** Imagine you are expecting a package. You have no tracking information, so you walk to your front door and check for the package every 15 minutes. This is "polling." You are repeatedly *asking* the system, "Is there anything new for me?" This is inefficient, uses a lot of energy (API calls), and there's a delay between when the event happens and when you discover it.
+
+*   **Webhooks (Push):** Now, imagine you have a doorbell. When the delivery driver arrives with your package, they ring the bell. You are instantly notified *at the moment the event happens*. You don't have to keep checking. This is a webhook. The system (Docebo) *tells you* (your application) when something new has occurred.
+
+In short, a **Webhook is an automated message (an HTTP POST request) sent from one system to another when a specific event occurs.** It's a simple, powerful way for systems to get real-time notifications.
+
+---
+
+### What are Docebo Webhooks?
+
+Docebo Webhooks allow you to subscribe to certain **events** that happen within your Docebo LMS. When one of those events occurs, Docebo will automatically send a bundle of data (called a **payload**) in JSON format to a specific URL that you provide. This URL is your "listener" or **endpoint**.
+
+This enables you to build integrations that react in real-time to actions taken by learners, instructors, or admins in your LMS.
+
+### How Do Docebo Webhooks Work? A Step-by-Step Flow
+
+1.  **You Prepare:** You create a publicly accessible URL endpoint on your server (e.g., `https://my-api.com/docebo-listener`). This endpoint is specifically designed to receive and process incoming JSON data.
+
+2.  **You Configure:** In your Docebo Admin Menu, you set up a new webhook. You give it:
+    *   **A Name:** e.g., "User Creation Sync to HRIS".
+    *   **The Endpoint URL:** The URL you created in step 1.
+    *   **A Secret:** A unique, private string of text that will be used to secure the webhook.
+    *   **Events:** You choose which events you want to listen to (e.g., `User created`, `User has completed a course`, `Enrollment status changed`).
+
+3.  **An Event Occurs:** A learner, "Jane Doe," completes the "Advanced Sales Techniques" course in Docebo.
+
+4.  **Docebo Sends the Payload:** Because you subscribed to the `Course Completed` event, Docebo's system immediately compiles a JSON payload with details about the event and sends it as an `HTTP POST` request to your endpoint URL (`https://my-api.com/docebo-listener`).
+
+5.  **You Receive and Verify:** Your server receives the `POST` request.
+    *   **Security First:** It checks the `X-Docebo-Signature` header in the request. It uses the "Secret" from step 2 to calculate its own signature from the request body and compares the two. If they match, it proves the request genuinely came from Docebo and hasn't been tampered with. This is **critically important for security**.
+    *   **Acknowledge Quickly:** Your endpoint should immediately respond with a `200 OK` status code to let Docebo know it has successfully received the data.
+
+6.  **You Take Action:** After sending the `200 OK`, your application processes the payload. For Jane's course completion, you might:
+    *   Update her record in your company's HRIS system.
+    *   Generate and email a custom certificate.
+    *   Add her to a "Graduates" group in your CRM (like Salesforce).
+    *   Post a congratulatory message to a company Slack channel.
+
+### Key Concepts Explained
+
+*   **Event:** The specific trigger in Docebo.
+    *   **Examples:** `User created`, `User updated`, `User deleted`, `User enrolled`, `User unenrolled`, `User has completed a course`, `User has completed a learning plan`, `ILT session updated`.
+*   **Endpoint (Listener URL):** Your server's URL that is waiting to receive the webhook data from Docebo. It *must* be a publicly accessible HTTPS URL.
+*   **Payload:** The JSON data that Docebo sends. It contains all the relevant information about the event.
+
+    **Example Payload for `User created` event:**
+    ```json
+    {
+      "event": "user_created",
+      "event_id": "a1b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6",
+      "event_version": "1.0",
+      "fired_at": "2023-10-27T10:00:00Z",
+      "payload": {
+        "id": 12345,
+        "userid": "john.smith",
+        "first_name": "John",
+        "last_name": "Smith",
+        "email": "john.smith@example.com",
+        "language": "english"
+        // ... and other user fields
+      },
+      "sent_from": "https://mycompany.docebosaas.com"
+    }
+    ```
+*   **Signature (HMAC):** The security mechanism. Docebo takes the entire JSON payload, uses your secret key to create a cryptographic hash (a unique signature), and includes it in the request headers. Your endpoint must perform the same calculation to verify the request's authenticity. **Never process a webhook without verifying the signature.**
+
+---
+
+### Common Use Cases (Why are they so useful?)
+
+1.  **System Synchronization:**
+    *   When a user is created in Docebo, automatically create a corresponding account in another system.
+    *   When a user's profile is updated (e.g., job title change), sync that change to your HRIS or CRM.
+
+2.  **Automation & Workflows:**
+    *   When a user completes a compliance course, automatically generate a PDF certificate and store it in their employee file.
+    *   When a new manager is promoted (and their user profile is updated in Docebo), automatically enroll them in the "New Manager Training" learning plan.
+
+3.  **Real-time Reporting & Analytics:**
+    *   Push course completion data directly into a business intelligence tool (like Power BI or Tableau) to keep dashboards updated in real-time, rather than waiting for a nightly data export.
+
+4.  **Notifications & Communication:**
+    *   When a user is enrolled in a high-priority course, post a notification to a specific Slack or Microsoft Teams channel.
+    *   When a sales team member completes a product training course, notify their manager via email.
+
+### Best Practices
+
+*   **Respond Quickly:** Your endpoint should do the bare minimum work before responding. Receive the data, validate it, put it into a queue (like RabbitMQ, AWS SQS, or a database table), and then respond with `200 OK`. Process the data with a separate background worker. Docebo has a short timeout (around 5 seconds), and if you don't respond in time, it will consider the delivery a failure.
+*   **Handle Retries:** If your endpoint is down or returns an error, Docebo will try to send the webhook again several times with an increasing delay. Design your system to be **idempotent**, meaning it can safely handle receiving the exact same event multiple times without causing issues (e.g., by checking if you've already processed that `event_id`).
+*   **Use a Tool for Testing:** While developing, it's hard to expose your local machine to the public internet. Use a tool like **ngrok** to create a secure, temporary public URL that forwards requests to your local development server.
+***
+explain Docebo SSO
+***
+Of course! This is a fundamental and critical topic for any organization using Docebo. Let's break down Docebo SSO from the core concepts to the practical implementation details.
+
+---
+
+### Part 1: The "What" and "Why" of SSO
+
+#### What is Single Sign-On (SSO)?
+
+At its core, **Single Sign-On (SSO)** is a user authentication service that allows a user to log in with a single set of credentials to multiple independent software systems.
+
+Think of it like an office security badge. You swipe your badge once at the main entrance (your company's login page) and are then granted access to your office, the breakroom, and the meeting rooms (your various applications like Docebo, Salesforce, Office 365) without needing a separate key for each door.
+
+In the digital world:
+*   **The User:** Your employee or learner.
+*   **The "Main Entrance":** This is your company's central login system, called the **Identity Provider (IdP)**. Common examples include Microsoft Azure AD, Okta, Google Workspace, ADFS, or OneLogin.
+*   **The "Rooms":** These are the applications, called **Service Providers (SP)**. In this case, **Docebo is the Service Provider**.
+
+#### Why is SSO so important for Docebo?
+
+1.  **Seamless User Experience:** This is the biggest win. Learners don't need to remember yet another username and password just for the LMS. They can access Docebo with the same credentials they use for their email and other work tools, reducing friction and increasing adoption.
+
+2.  **Enhanced Security:**
+    *   **Centralized Control:** You manage user access from one place—your IdP. When an employee leaves the company, you deactivate their account in your main directory (e.g., Azure AD), and their access to Docebo (and all other connected apps) is instantly revoked.
+    *   **Stronger Policies:** You can enforce your company's password policies (like complexity, rotation, and multi-factor authentication) at the IdP level, and Docebo automatically inherits that security.
+
+3.  **Reduced Administrative Overhead:**
+    *   **Fewer Password Resets:** Your IT helpdesk and LMS admins will receive far fewer "I forgot my password" tickets for Docebo.
+    *   **Automated User Management:** SSO is often paired with **Just-In-Time (JIT) Provisioning**. This is a powerful feature that automatically creates a user account in Docebo the very first time they log in via SSO, eliminating the need for manual user creation or bulk CSV uploads.
+
+---
+
+### Part 2: How Does SSO Work? (The Technical Flow)
+
+Let's walk through the most common SSO scenario, known as "SP-Initiated Flow."
+
+1.  **Access Attempt:** The user opens their browser and navigates to your Docebo URL (e.g., `mycompany.docebosaas.com`).
+2.  **Redirection:** Docebo sees that the user isn't logged in. Because it's configured for SSO, it doesn't show its own login page. Instead, it redirects the user's browser to your company's Identity Provider (IdP) login page.
+3.  **Authentication:** The user arrives at the familiar company login page (e.g., the Microsoft login screen). They enter their corporate credentials. The IdP authenticates them. (If they are already logged into another company application, this step might be skipped entirely).
+4.  **Assertion/Token Generation:** Once authenticated, the IdP generates a secure, cryptographically signed digital certificate called an **assertion** (for SAML) or a **token** (for OAuth/OIDC). This package contains information about the user, such as their username, email, first name, and last name.
+5.  **Return to Docebo:** The IdP sends this assertion/token back to the user's browser, which then automatically forwards it to a special URL on the Docebo platform (the Assertion Consumer Service or ACS URL).
+6.  **Verification and Login:** Docebo receives the assertion/token. It checks the digital signature to verify that it came from the trusted IdP and hasn't been tampered with. If the signature is valid, Docebo reads the user's information from the payload, finds their account (or creates one via JIT), and logs them in.
+
+The entire process is seamless and usually takes only a few seconds.
+
+---
+
+### Part 3: Docebo's Supported SSO Protocols
+
+Docebo is very flexible and supports all major industry-standard protocols for SSO.
+
+#### 1. SAML 2.0 (Security Assertion Markup Language)
+*   **What it is:** The most widely used and robust standard for enterprise SSO. It uses XML to exchange authentication and authorization data.
+*   **Best for:** Corporate environments. This is the protocol you'll almost always use when integrating with **Microsoft Azure AD, ADFS, Okta, Shibboleth, OneLogin,** etc.
+*   **Key Concept:** The "SAML Assertion" is the XML package containing user data.
+
+#### 2. OAuth 2.0 / OpenID Connect (OIDC)
+*   **What it is:** A more modern, lightweight framework that uses JSON-based tokens (JWTs). OAuth 2.0 is technically for *authorization* (granting permissions), while OIDC is a thin identity layer built on top of it for *authentication* (proving who you are).
+*   **Best for:** Third-party and social logins. This is the protocol used for "Login with Google," "Login with LinkedIn," or "Login with Salesforce." It's also excellent for integrations with mobile apps and modern web services.
+*   **Key Concept:** Uses "ID Tokens" and "Access Tokens" instead of an XML assertion.
+
+#### 3. JWT (JSON Web Token)
+*   **What it is:** A simplified SSO method where a trusted third-party system can generate a token that Docebo will accept to log a user in. It's less of a back-and-forth protocol and more of a "one-way push."
+*   **Best for:** Custom integrations. Imagine you have a corporate intranet portal. When a user clicks a "Learning" link, the portal can generate a JWT in the background and seamlessly log them into Docebo without them ever seeing a login screen.
+
+#### 4. Central Login Server (CLS)
+*   **What it is:** An older, proprietary Docebo protocol.
+*   **Best for:** It is generally considered a legacy protocol. For any new integration, **you should always choose SAML or OIDC over CLS** as they are more secure and standardized.
+
+### Summary: Which one should you use?
+
+| Feature | For Your Company Employees | For Social / 3rd Party Logins | For Custom Portal Integrations |
+| :--- | :--- | :--- | :--- |
+| **Recommended Protocol** | **SAML 2.0** | **OAuth 2.0 / OIDC** | **JWT** |
+| **Your IdP would be...**| Azure AD, Okta, ADFS | Google, LinkedIn, Facebook | Your own custom application |
+| **Complexity** | Moderate (standard setup) | Simple to Moderate | Simple |
+| **Security** | Very High | High | High (if implemented correctly) |
+***
+provide .Net Core code to get Docebo Power User authorized using SSO 
+***
+Excellent question. This is a common and powerful integration pattern, but it requires clarifying a key architectural point first.
+
+The goal is to have a **.NET Core application that is only accessible to Docebo Power Users.**
+
+This is achieved not through traditional SSO (like SAML into Docebo), but by using Docebo as an **OAuth 2.0 / OpenID Connect (OIDC) Identity Provider** for your .NET application. Your application will delegate the login process to Docebo, and after the user logs in, it will check their user level before granting access.
+
+### The Authentication Flow (How it Works)
+
+1.  **User Accesses Your App:** A user navigates to your .NET Core application.
+2.  **Redirect to Docebo:** Your app, seeing the user is not authenticated, redirects them to the Docebo login page.
+3.  **User Authenticates with Docebo:** The user logs into Docebo using their normal credentials (which could even be their corporate SSO like Azure AD).
+4.  **Docebo Redirects Back:** After successful login, Docebo redirects the user back to your .NET application with a temporary `authorization_code`.
+5.  **.NET App Gets Tokens:** Your app exchanges this `code` with Docebo for an `access_token` and an `id_token`.
+6.  **.NET App Fetches User Info:** Using the `access_token`, your app makes a background API call to Docebo's `/manage/v1/user/me` endpoint.
+7.  **The CRITICAL CHECK:** Your app inspects the response from the API call and looks at the `level` property.
+    *   If `level == 3` (Power User), the authentication is successful. Your app creates a session cookie, and the user is granted access.
+    *   If `level != 3`, your app rejects the login and shows an "Access Denied" page.
+
+---
+
+### Step 1: Configure the OAuth 2.0 App in Docebo
+
+1.  Log in to Docebo as a Superadmin.
+2.  Go to **Admin Menu** -> **API and SSO**.
+3.  Click **Add OAuth2 App**.
+4.  Configure the app:
+    *   **App Name:** My .NET Power User App
+    *   **Grant Type:** Select **Authorization Code**.
+    *   **Redirect URI:** This is crucial. For local development, it will be the callback path for your .NET app. For example: `https://localhost:7001/signin-docebo` (the port number might vary).
+    *   Docebo will generate a **Client ID** and a **Client Secret**. **Copy these and store them securely.**
+5.  Click **Save Changes**.
+
+---
+
+### Step 2: Create the .NET Core MVC Project
+
+An MVC or Razor Pages application is best for this because the flow involves browser redirects.
+
+1.  Open Visual Studio or use the .NET CLI:
+    ```bash
+    dotnet new mvc -n DoceboSsoPowerUser
+    cd DoceboSsoPowerUser
+    ```
+2.  Install the necessary NuGet packages:
+    ```bash
+    dotnet add package Microsoft.AspNetCore.Authentication.OpenIdConnect
+    dotnet add package Newtonsoft.Json
+    ```
+
+---
+
+### Step 3: Configure `appsettings.json`
+
+Add the secrets and configuration values. Use .NET User Secrets for production.
+
+```json
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*",
+  "Docebo": {
+    "BaseUrl": "https://YOUR_LMS_URL", // e.g., https://mycompany.docebosaas.com
+    "ClientId": "YOUR_DOCEBO_CLIENT_ID",
+    "ClientSecret": "YOUR_DOCEBO_CLIENT_SECRET",
+    "CallbackPath": "/signin-docebo" // Must match the path from the Redirect URI in Docebo
+  }
+}
+```
+
+---
+
+### Step 4: Define a Model for the Docebo User
+
+Create a `Models` folder and add this class to deserialize the API response.
+
+`Models/DoceboUser.cs`
+```csharp
+using Newtonsoft.Json;
+
+namespace DoceboSsoPowerUser.Models
+{
+    public class DoceboUser
+    {
+        [JsonProperty("id")]
+        public int Id { get; set; }
+
+        [JsonProperty("userid")]
+        public string Username { get; set; }
+
+        [JsonProperty("level")]
+        public int Level { get; set; } // This is the property we will check
+    }
+
+    public class DoceboUserResponse
+    {
+        [JsonProperty("data")]
+        public DoceboUser Data { get; set; }
+    }
+}
+```
+
+---
+
+### Step 5: Configure Authentication in `Program.cs`
+
+This is where all the magic happens. We'll configure the OpenID Connect handler to perform the Power User check *after* Docebo authenticates the user.
+
+```csharp
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using System.Net.Http.Headers;
+using Newtonsoft.Json;
+using DoceboSsoPowerUser.Models;
+using System.Security.Claims;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Add services to the container.
+builder.Services.AddControllersWithViews();
+builder.Services.AddHttpClient(); // For making API calls
+
+// Get Docebo config from appsettings.json
+var doceboConfig = builder.Configuration.GetSection("Docebo");
+const int RequiredUserLevel = 3; // Power User Level
+
+builder.Services.AddAuthentication(options =>
+{
+    // The cookie scheme stores the user's session in our app
+    options.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+    // The OIDC scheme will be used to challenge the user to log in
+    options.DefaultChallengeScheme = OpenIdConnectDefaults.AuthenticationScheme;
+})
+.AddCookie()
+.AddOpenIdConnect(options =>
+{
+    options.Authority = doceboConfig["BaseUrl"];
+    options.ClientId = doceboConfig["ClientId"];
+    options.ClientSecret = doceboConfig["ClientSecret"];
+    options.ResponseType = "code";
+    options.CallbackPath = doceboConfig["CallbackPath"]; // e.g., /signin-docebo
+
+    // Define the scopes you need
+    options.Scope.Clear();
+    options.Scope.Add("openid");
+    options.Scope.Add("profile");
+    options.Scope.Add("email");
+    options.Scope.Add("api"); // IMPORTANT: Required to get an access token for API calls
+
+    options.SaveTokens = true; // Saves the access_token so we can use it
+
+    // This is the event where we perform our custom validation
+    options.Events = new OpenIdConnectEvents
+    {
+        OnTicketReceived = async context =>
+        {
+            // Get the access token that Docebo gave us
+            var accessToken = context.Properties.GetTokenValue("access_token");
+
+            if (string.IsNullOrEmpty(accessToken))
+            {
+                context.Fail("Access Token not found.");
+                return;
+            }
+
+            // Use the access token to call the Docebo user info endpoint
+            var httpClientFactory = context.HttpContext.RequestServices.GetRequiredService<IHttpClientFactory>();
+            var httpClient = httpClientFactory.CreateClient();
+            
+            var request = new HttpRequestMessage(HttpMethod.Get, $"{doceboConfig["BaseUrl"]}/manage/v1/user/me");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+            var response = await httpClient.SendAsync(request);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                context.Fail("Failed to retrieve user info from Docebo.");
+                return;
+            }
+
+            var content = await response.Content.ReadAsStringAsync();
+            var doceboUserResponse = JsonConvert.DeserializeObject<DoceboUserResponse>(content);
+            var userLevel = doceboUserResponse?.Data?.Level;
+
+            // THE CRITICAL CHECK: Is the user a Power User?
+            if (userLevel != RequiredUserLevel)
+            {
+                // If not, fail the authentication process. The user will not be logged in.
+                context.Fail($"Access Denied. User level '{userLevel}' is not authorized.");
+                return;
+            }
+
+            // (Optional but recommended) Add the user level as a claim to the user's identity
+            // This way, you can access it anywhere in your app without another API call.
+            var claimsIdentity = context.Principal.Identity as ClaimsIdentity;
+            if (claimsIdentity != null)
+            {
+                claimsIdentity.AddClaim(new Claim("docebo_level", userLevel.ToString()));
+            }
+        }
+    };
+});
+
+var app = builder.Build();
+
+// Configure the HTTP request pipeline.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Home/Error");
+    app.UseHsts();
+}
+
+app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.UseRouting();
+
+// Add Authentication and Authorization middleware
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Home}/{action=Index}/{id?}");
+
+app.Run();
+```
+
+---
+
+### Step 6: Create Controllers and Views
+
+**`Controllers/HomeController.cs`**
+Protect the `Index` action so that only authenticated users can see it.
+
+```csharp
+using Microsoft.AspNetCore.Authorization; // Add this
+using Microsoft.AspNetCore.Mvc;
+using System.Diagnostics;
+
+namespace DoceboSsoPowerUser.Controllers
+{
+    public class HomeController : Controller
+    {
+        // This attribute ensures only logged-in users who passed our check can access this page
+        [Authorize]
+        public IActionResult Index()
+        {
+            return View();
+        }
+
+        // A public page for unauthenticated users
+        public IActionResult Privacy()
+        {
+            return View();
+        }
+    }
+}
+```
+
+**`Controllers/AccountController.cs`**
+Create a controller to handle the login and logout actions.
+
+```csharp
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Mvc;
+
+namespace DoceboSsoPowerUser.Controllers
+{
+    public class AccountController : Controller
+    {
+        [HttpGet]
+        public IActionResult Login()
+        {
+            // This is the key action. It "challenges" the OIDC scheme.
+            // The middleware will intercept this and start the redirect to Docebo.
+            var properties = new AuthenticationProperties { RedirectUri = Url.Action("Index", "Home") };
+            return Challenge(properties, OpenIdConnectDefaults.AuthenticationScheme);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Logout()
+        {
+            // Signs the user out of our application's cookie session
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            
+            // This signs the user out of the OIDC session
+            return SignOut(new AuthenticationProperties { RedirectUri = "/" }, OpenIdConnectDefaults.AuthenticationScheme);
+        }
+    }
+}
+```
+
+**Add a Login/Logout button to `Views/Shared/_Layout.cshtml`**
+
+Find the `<ul>` with the class `navbar-nav` and add this logic:
+
+```html
+<div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+    <ul class="navbar-nav flex-grow-1">
+        <li class="nav-item">
+            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+        </li>
+    </ul>
+    <ul class="navbar-nav">
+        @if (User.Identity.IsAuthenticated)
+        {
+            <li class="nav-item">
+                <span class="navbar-text">Hello, @User.Identity.Name!</span>
+            </li>
+            <li class="nav-item">
+                <form asp-controller="Account" asp-action="Logout" method="post">
+                    <button type="submit" class="nav-link btn btn-link text-dark">Logout</button>
+                </form>
+            </li>
+        }
+        else
+        {
+            <li class="nav-item">
+                <a class="nav-link text-dark" asp-controller="Account" asp-action="Login">Login</a>
+            </li>
+        }
+    </ul>
+</div>
+```
+
+### How to Run and Test
+
+1.  Make sure your `appsettings.json` is filled out with your real Docebo URL, Client ID, and Secret.
+2.  Run the application (`dotnet run`).
+3.  Click the "Login" button.
+4.  You will be redirected to Docebo. Log in as a **Power User**.
+5.  You should be redirected back to the Home page of your app, seeing "Hello, [your username]!".
+6.  Now, log out. Try to log in again, this time using a regular **Learner** account.
+7.  After logging into Docebo, you should be redirected back to your app, but you will see an error page because the authentication will have failed at the `OnTicketReceived` step. This proves your security check is working correctly.
+***
