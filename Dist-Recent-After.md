@@ -8566,3 +8566,518 @@ Find the `<ul>` with the class `navbar-nav` and add this logic:
 6.  Now, log out. Try to log in again, this time using a regular **Learner** account.
 7.  After logging into Docebo, you should be redirected back to your app, but you will see an error page because the authentication will have failed at the `OnTicketReceived` step. This proves your security check is working correctly.
 ***
+provide React/Vite and .Net core API code for the latest
+***
+Of course. This is a very common and powerful architecture. We will build a complete solution using a modern stack:
+
+*   **Frontend:** A React Single-Page Application (SPA) built with Vite.
+*   **Backend:** A .NET 8 Web API serving as a "Backend-for-Frontend" (BFF).
+
+This architecture is secure and standard because the React app **never** handles the `client_secret`. All sensitive OAuth 2.0 communication happens between your .NET API and Docebo, and your API then issues its own secure JWT to the React client.
+
+### Architectural Flow
+
+1.  **React App:** User clicks a "Login with Docebo" button.
+2.  **React -> .NET API:** The React app calls a backend endpoint (e.g., `/api/auth/login-url`) to get the specially crafted Docebo authorization URL.
+3.  **.NET API -> React:** The API sends back the URL.
+4.  **Browser Redirect:** The React app redirects the user's browser to the Docebo login page.
+5.  **Docebo -> .NET API:** After the user logs in, Docebo redirects them back to a callback URL on your **.NET API** (e.g., `/api/auth/callback`), providing a temporary `authorization_code`.
+6.  **.NET API <-> Docebo:** The API exchanges the `code` for an `access_token`.
+7.  **.NET API -> Docebo:** The API uses the `access_token` to fetch the user's profile and checks if their `level` is `3` (Power User).
+8.  **.NET API -> React:** If the user is a Power User, the API generates its **own JWT** and sends it back to the React app in a JSON response. If not, it sends an error.
+9.  **React App:** The React app receives and stores this JWT (e.g., in local storage). For all future requests to your .NET API, it includes this JWT in the `Authorization: Bearer <token>` header.
+
+---
+
+### Part 1: Docebo App Configuration
+
+Follow these steps in your Docebo instance first.
+
+1.  **Admin Menu** -> **API and SSO**.
+2.  Click **Add OAuth2 App**.
+3.  Configure it:
+    *   **App Name:** React Power User App
+    *   **Grant Type:** **Authorization Code**
+    *   **Redirect URI:** This must point to your .NET API's callback endpoint. For local development, use: `https://localhost:7189/api/auth/docebo-callback` (the port may vary, check your .NET project's `launchSettings.json`).
+4.  **Save and copy the Client ID and Client Secret.**
+
+---
+
+### Part 2: .NET 8 Web API Backend
+
+#### 1. Create the Project
+```bash
+dotnet new webapi -n DoceboPowerUserApi
+cd DoceboPowerUserApi
+```
+
+#### 2. Install NuGet Packages
+```bash
+dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer
+dotnet add package Newtonsoft.Json
+```
+
+#### 3. Configure `appsettings.json`
+```json
+{
+  "Logging": { /* ... */ },
+  "AllowedHosts": "*",
+  "Docebo": {
+    "BaseUrl": "https://YOUR_LMS_URL",
+    "ClientId": "YOUR_DOCEBO_CLIENT_ID",
+    "ClientSecret": "YOUR_DOCEBO_CLIENT_SECRET",
+    "RedirectUri": "https://localhost:7189/api/auth/docebo-callback",
+    "FrontendCallbackUri": "http://localhost:5173/auth/callback" // React app's callback page
+  },
+  "Jwt": {
+    "Key": "A_SUPER_SECRET_AND_LONG_KEY_THAT_YOU_SHOULD_CHANGE_AND_STORE_SECURELY",
+    "Issuer": "https://localhost:7189",
+    "Audience": "https://localhost:7189"
+  },
+  "Cors": {
+    "AllowedOrigins": "http://localhost:5173" // Vite's default dev server
+  }
+}
+```
+
+#### 4. Create Models
+Create a `Models` folder and add the same `DoceboTokenResponse.cs` and `DoceboUser.cs` models from the previous example.
+
+#### 5. Create the `AuthController`
+This controller will manage the entire login flow.
+
+`Controllers/AuthController.cs`
+```csharp
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.Tokens;
+using DoceboPowerUserApi.Models; // Your models namespace
+using Newtonsoft.Json;
+using System.IdentityModel.Tokens.Jwt;
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text;
+
+[ApiController]
+[Route("api/[controller]")]
+public class AuthController : ControllerBase
+{
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IConfiguration _configuration;
+    private const int PowerUserLevel = 3;
+
+    public AuthController(IHttpClientFactory httpClientFactory, IConfiguration configuration)
+    {
+        _httpClientFactory = httpClientFactory;
+        _configuration = configuration;
+    }
+
+    [HttpGet("login-url")]
+    public IActionResult GetLoginUrl()
+    {
+        var doceboConfig = _configuration.GetSection("Docebo");
+        var authorizationUrl = $"{doceboConfig["BaseUrl"]}/oauth2/authorize?client_id={doceboConfig["ClientId"]}&response_type=code&redirect_uri={Uri.EscapeDataString(doceboConfig["RedirectUri"])}";
+        return Ok(new { url = authorizationUrl });
+    }
+
+    [HttpGet("docebo-callback")]
+    public async Task<IActionResult> DoceboCallback([FromQuery] string code)
+    {
+        if (string.IsNullOrEmpty(code))
+        {
+            return BadRequest("Authorization code is missing.");
+        }
+
+        try
+        {
+            var doceboToken = await GetDoceboTokenFromCode(code);
+            var doceboUser = await GetDoceboUserInfo(doceboToken.AccessToken);
+
+            if (doceboUser.Level != PowerUserLevel)
+            {
+                // Redirect to a frontend error page
+                var errorRedirect = $"{_configuration["Docebo:FrontendCallbackUri"]}?error=access_denied";
+                return Redirect(errorRedirect);
+            }
+
+            var internalJwt = GenerateInternalJwt(doceboUser);
+
+            // Redirect back to the React app with the token
+            var successRedirect = $"{_configuration["Docebo:FrontendCallbackUri"]}?token={internalJwt}";
+            return Redirect(successRedirect);
+        }
+        catch (Exception ex)
+        {
+            // Log the exception (ex.Message)
+            var errorRedirect = $"{_configuration["Docebo:FrontendCallbackUri"]}?error=internal_server_error";
+            return Redirect(errorRedirect);
+        }
+    }
+    
+    // (Include the private helper methods: GetDoceboTokenFromCode, GetDoceboUserInfo, GenerateInternalJwt from the previous example)
+    // ... (These methods are identical to the ones provided in the previous SSO example)
+}
+```
+
+#### 6. Create a Protected `DataController`
+`Controllers/DataController.cs`
+```csharp
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+
+[Authorize]
+[ApiController]
+[Route("api/[controller]")]
+public class DataController : ControllerBase
+{
+    [HttpGet("me")]
+    public IActionResult GetMyData()
+    {
+        var username = User.FindFirstValue(ClaimTypes.Name);
+        var doceboId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        return Ok(new 
+        {
+            Message = $"Welcome, Power User {username}!",
+            DoceboId = doceboId
+        });
+    }
+}
+```
+
+#### 7. Configure `Program.cs`
+This ties everything together: CORS, JWT Authentication, etc.
+```csharp
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// --- Services Configuration ---
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+builder.Services.AddHttpClient();
+
+// Configure CORS
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowReactApp", policy =>
+    {
+        policy.WithOrigins(builder.Configuration["Cors:AllowedOrigins"])
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
+
+// Configure JWT Authentication
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        ValidIssuer = builder.Configuration["Jwt:Issuer"],
+        ValidAudience = builder.Configuration["Jwt:Audience"],
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]))
+    };
+});
+
+// --- Application Pipeline ---
+var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+app.UseCors("AllowReactApp"); // Apply CORS policy
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+app.Run();
+```
+
+---
+
+### Part 3: React + Vite Frontend
+
+#### 1. Create the Project
+```bash
+# Use TypeScript for a better development experience
+npm create vite@latest docebo-react-client -- --template react-ts
+cd docebo-react-client
+```
+
+#### 2. Install Dependencies
+```bash
+npm install axios react-router-dom
+```
+
+#### 3. Setup Project Structure
+Create the following folder structure inside `src/`:
+```
+src/
+├── api/          # For Axios instance
+├── components/   # Reusable components (e.g., Layout, ProtectedRoute)
+├── context/      # React Context for Auth
+├── pages/        # Page components (Home, Login, Protected, Callback)
+└── App.tsx
+└── main.tsx
+```
+
+#### 4. Create an Axios Instance (`src/api/axios.ts`)
+```typescript
+import axios from 'axios';
+
+const api = axios.create({
+  baseURL: 'https://localhost:7189/api', // Your .NET API's base URL
+});
+
+// Interceptor to add the JWT to every request
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('authToken');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+export default api;
+```
+
+#### 5. Create an Auth Context (`src/context/AuthContext.tsx`)
+```typescript
+import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
+
+interface AuthContextType {
+  token: string | null;
+  isAuthenticated: boolean;
+  login: (token: string) => void;
+  logout: () => void;
+}
+
+const AuthContext = createContext<AuthContextType | null>(null);
+
+export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const [token, setToken] = useState<string | null>(localStorage.getItem('authToken'));
+
+  const login = (newToken: string) => {
+    setToken(newToken);
+    localStorage.setItem('authToken', newToken);
+  };
+
+  const logout = () => {
+    setToken(null);
+    localStorage.removeItem('authToken');
+  };
+
+  return (
+    <AuthContext.Provider value={{ token, isAuthenticated: !!token, login, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};
+```
+
+#### 6. Create Pages
+
+**`src/pages/LoginPage.tsx`**
+```typescript
+import React, { useState, useEffect } from 'react';
+import api from '../api/axios';
+
+const LoginPage = () => {
+  const [loginUrl, setLoginUrl] = useState<string>('');
+  const [error, setError] = useState<string>('');
+
+  useEffect(() => {
+    const fetchLoginUrl = async () => {
+      try {
+        const response = await api.get('/auth/login-url');
+        setLoginUrl(response.data.url);
+      } catch (err) {
+        setError('Could not contact the server to start login.');
+      }
+    };
+    fetchLoginUrl();
+  }, []);
+
+  return (
+    <div>
+      <h2>Login Required</h2>
+      <p>Please log in with your Docebo account to continue.</p>
+      {error && <p style={{ color: 'red' }}>{error}</p>}
+      {loginUrl ? (
+        <a href={loginUrl} className="button">
+          Login with Docebo
+        </a>
+      ) : (
+        <p>Loading...</p>
+      )}
+    </div>
+  );
+};
+
+export default LoginPage;
+```
+
+**`src/pages/CallbackPage.tsx`** (Handles the redirect from the backend)
+```typescript
+import React, { useEffect } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+
+const CallbackPage = () => {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { login } = useAuth();
+
+  useEffect(() => {
+    const token = searchParams.get('token');
+    const error = searchParams.get('error');
+
+    if (token) {
+      login(token);
+      navigate('/protected');
+    } else if (error) {
+      // Handle the error, maybe navigate to a specific error page
+      console.error('Login failed:', error);
+      navigate('/login-error', { state: { error } });
+    } else {
+        // Should not happen, but handle it
+        navigate('/login');
+    }
+  }, [searchParams, login, navigate]);
+
+  return <div>Processing login...</div>;
+};
+
+export default CallbackPage;
+```
+
+**`src/pages/ProtectedPage.tsx`**
+```typescript
+import React, { useState, useEffect } from 'react';
+import api from '../api/axios';
+import { useAuth } from '../context/AuthContext';
+
+const ProtectedPage = () => {
+  const [data, setData] = useState<any>(null);
+  const [error, setError] = useState<string>('');
+  const { logout } = useAuth();
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const response = await api.get('/data/me');
+        setData(response.data);
+      } catch (err) {
+        setError('Failed to fetch protected data. Your session may have expired.');
+      }
+    };
+    fetchData();
+  }, []);
+
+  return (
+    <div>
+      <h2>Protected Area</h2>
+      {error && <p style={{ color: 'red' }}>{error}</p>}
+      {data ? (
+        <div>
+          <p>{data.message}</p>
+          <p>Your Docebo ID is: {data.doceboId}</p>
+        </div>
+      ) : (
+        <p>Loading data...</p>
+      )}
+      <button onClick={logout}>Logout</button>
+    </div>
+  );
+};
+
+export default ProtectedPage;
+```
+
+#### 7. Create a `ProtectedRoute` Component
+`src/components/ProtectedRoute.tsx`
+```typescript
+import React from 'react';
+import { Navigate, Outlet } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+
+const ProtectedRoute = () => {
+  const { isAuthenticated } = useAuth();
+  return isAuthenticated ? <Outlet /> : <Navigate to="/login" />;
+};
+
+export default ProtectedRoute;
+```
+
+#### 8. Configure Routing in `App.tsx`
+```typescript
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import LoginPage from './pages/LoginPage';
+import ProtectedPage from './pages/ProtectedPage';
+import CallbackPage from './pages/CallbackPage';
+import ProtectedRoute from './components/ProtectedRoute';
+import { AuthProvider } from './context/AuthContext';
+
+function App() {
+  return (
+    <AuthProvider>
+      <Router>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/auth/callback" element={<CallbackPage />} />
+          <Route path="/login-error" element={<h2>Login Failed. You might not be a Power User.</h2>} />
+          
+          {/* Protected Routes */}
+          <Route element={<ProtectedRoute />}>
+            <Route path="/protected" element={<ProtectedPage />} />
+            <Route path="/" element={<ProtectedPage />} /> {/* Default to protected */}
+          </Route>
+        </Routes>
+      </Router>
+    </AuthProvider>
+  );
+}
+
+export default App;
+```
+
+### To Run Everything:
+
+1.  **Start the .NET API:**
+    *   Navigate to the `DoceboPowerUserApi` directory.
+    *   Run `dotnet run`. It will likely start on a port like `7189`.
+
+2.  **Start the React App:**
+    *   Navigate to the `docebo-react-client` directory.
+    *   Run `npm run dev`. It will start on `http://localhost:5173`.
+
+3.  **Test:**
+    *   Open your browser and go to `http://localhost:5173`. You will be redirected to the `/login` page.
+    *   Click "Login with Docebo".
+    *   Log into Docebo as a **Power User**.
+    *   You should be redirected back to the React app, see the "Processing login..." message briefly, and then land on the protected page with your welcome message.
+    *   Try again by logging in as a regular user. You should see the login error page.
+***
