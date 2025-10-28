@@ -9384,3 +9384,218 @@ Published: 1979
 Available: True
 ```
 ***
+Excellent request. Adding pagination is a perfect real-world evolution of the previous example. It requires us to move from working with a single object to a collection of objects.
+
+Here’s how to do it. We will build a more robust example that includes:
+1.  A class to hold the paginated result (the data for one page + metadata).
+2.  A method that takes a page number and page size, and returns the appropriate "slice" of data.
+3.  A main program to simulate fetching and displaying different pages.
+
+---
+
+### Step 1: Keep the Original `Book` Class
+
+Our fundamental data object, the `Book`, remains the same.
+
+```csharp
+public class Book
+{
+    public string Title { get; set; }
+    public string Author { get; set; }
+    public int PublicationYear { get; set; }
+}
+```
+
+### Step 2: Create a Generic Class for Paginated Results
+
+When you ask for a page of data, you need more than just the list of items. You also need to know things like "How many total pages are there?" and "Which page am I currently on?". A dedicated class is the best way to return this information.
+
+We'll make this class *generic* (using `<T>`) so it can be reused for paginating `Book` objects, `User` objects, or anything else!
+
+```csharp
+using System.Collections.Generic;
+
+// A generic class to hold the results of a paginated query.
+public class PaginatedResult<T>
+{
+    // The items for the current page
+    public List<T> Items { get; set; }
+
+    // Metadata about the pagination
+    public int CurrentPage { get; set; }
+    public int PageSize { get; set; }
+    public int TotalItems { get; set; }
+
+    // A calculated property to determine the total number of pages
+    public int TotalPages => (int)Math.Ceiling((double)TotalItems / PageSize);
+
+    public PaginatedResult()
+    {
+        // Initialize the list to avoid null reference exceptions
+        Items = new List<T>();
+    }
+}
+```
+
+### Step 3: Create the Data Source and the Pagination Method
+
+Now we need a source of data (like a database, but we'll just use a simple list for this example) and a method to query it with pagination.
+
+This method will:
+*   Accept a `pageNumber` and `pageSize`.
+*   Calculate how many items to `Skip()` and how many to `Take()`. This is the core of pagination logic.
+*   Return a fully populated `PaginatedResult<Book>` object.
+
+```csharp
+using System.Linq; // We need this for .Skip() and .Take()
+
+public class LibraryService
+{
+    // In a real app, this data would come from a database.
+    // For this example, we'll create a static list of books.
+    private static readonly List<Book> _allBooks = new List<Book>
+    {
+        new Book { Title = "The Hobbit", Author = "J.R.R. Tolkien", PublicationYear = 1937 },
+        new Book { Title = "Dune", Author = "Frank Herbert", PublicationYear = 1965 },
+        new Book { Title = "1984", Author = "George Orwell", PublicationYear = 1949 },
+        new Book { Title = "A Game of Thrones", Author = "George R. R. Martin", PublicationYear = 1996 },
+        new Book { Title = "The Hitchhiker's Guide to the Galaxy", Author = "Douglas Adams", PublicationYear = 1979 },
+        new Book { Title = "Foundation", Author = "Isaac Asimov", PublicationYear = 1951 },
+        new Book { Title = "Brave New World", Author = "Aldous Huxley", PublicationYear = 1932 },
+        new Book { Title = "Fahrenheit 451", Author = "Ray Bradbury", PublicationYear = 1953 },
+        new Book { Title = "The Lord of the Rings", Author = "J.R.R. Tolkien", PublicationYear = 1954 },
+        new Book { Title = "Pride and Prejudice", Author = "Jane Austen", PublicationYear = 1813 }
+    };
+
+    // This is our new method that returns a paginated result
+    public PaginatedResult<Book> GetBooks(int pageNumber, int pageSize)
+    {
+        // Get the total count of items from our data source
+        var totalBookCount = _allBooks.Count;
+
+        // Use LINQ to perform the pagination
+        // - Skip: Bypasses a specified number of elements in a sequence.
+        // - Take: Returns a specified number of contiguous elements from the start.
+        var booksForPage = _allBooks
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToList(); // Convert the result to a List
+
+        // Create the result object, assign values to its members, and return it
+        var result = new PaginatedResult<Book>
+        {
+            Items = booksForPage,
+            TotalItems = totalBookCount,
+            PageSize = pageSize,
+            CurrentPage = pageNumber
+        };
+
+        return result;
+    }
+}
+```
+
+### Step 4: Putting It All Together in the Main Program
+
+Now we'll write a small console application that acts as a client. It will ask the user which page they want to see and then display the results returned by our `LibraryService`.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public class Program
+{
+    public static void Main(string[] args)
+    {
+        var library = new LibraryService();
+        const int pageSize = 3; // Let's show 3 books per page
+
+        while (true)
+        {
+            Console.WriteLine("\nEnter a page number to view (or 'q' to quit):");
+            string input = Console.ReadLine();
+
+            if (input.ToLower() == "q")
+            {
+                break;
+            }
+
+            if (int.TryParse(input, out int pageNumber) && pageNumber > 0)
+            {
+                // Call the method to get a specific page of books
+                PaginatedResult<Book> page = library.GetBooks(pageNumber, pageSize);
+
+                // --- Use the returned class instance ---
+                
+                // Check if the requested page has any books
+                if (page.Items.Any())
+                {
+                    // Display the metadata
+                    Console.WriteLine("------------------------------------------");
+                    Console.WriteLine($"Displaying Page {page.CurrentPage} of {page.TotalPages} ({page.TotalItems} total books)");
+                    Console.WriteLine("------------------------------------------");
+
+                    // Loop through and display the items for the current page
+                    foreach (var book in page.Items)
+                    {
+                        Console.WriteLine($"  - '{book.Title}' ({book.PublicationYear}) by {book.Author}");
+                    }
+                }
+                else
+                {
+                    Console.WriteLine("Sorry, that page is empty or does not exist.");
+                }
+            }
+            else
+            {
+                Console.WriteLine("Invalid input. Please enter a positive number.");
+            }
+        }
+        
+        Console.WriteLine("Goodbye!");
+    }
+}
+```
+
+#### Running the Example
+
+When you run this program, you will get an interactive prompt.
+
+**Sample Interaction:**
+
+```
+Enter a page number to view (or 'q' to quit):
+1
+------------------------------------------
+Displaying Page 1 of 4 (10 total books)
+------------------------------------------
+  - 'The Hobbit' (1937) by J.R.R. Tolkien
+  - 'Dune' (1965) by Frank Herbert
+  - '1984' (1949) by George Orwell
+
+Enter a page number to view (or 'q' to quit):
+2
+------------------------------------------
+Displaying Page 2 of 4 (10 total books)
+------------------------------------------
+  - 'A Game of Thrones' (1996) by George R. R. Martin
+  - 'The Hitchhiker's Guide to the Galaxy' (1979) by Douglas Adams
+  - 'Foundation' (1951) by Isaac Asimov
+
+Enter a page number to view (or 'q' to quit):
+4
+------------------------------------------
+Displaying Page 4 of 4 (10 total books)
+------------------------------------------
+  - 'Pride and Prejudice' (1813) by Jane Austen
+
+Enter a page number to view (or 'q' to quit):
+5
+Sorry, that page is empty or does not exist.
+
+Enter a page number to view (or 'q' to quit):
+q
+Goodbye!
+```
+***
