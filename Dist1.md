@@ -2533,3 +2533,238 @@ Let's add a bit of styling for the login/logout header in `src/App.css`.
 
 You have now successfully implemented a JWT interceptor that automatically handles authentication headers for all your API calls! This is a scalable and maintainable pattern for building authenticated React applications.
 ***
+add context-based JWT token interceptor to the basic code above 
+***
+Excellent request. Using a React Context to manage authentication state is a much more robust and "React-like" pattern than relying on local component state and direct `localStorage` checks.
+
+This approach centralizes your authentication logic, makes the auth state (like the user and token) available to any component, and ensures that your UI reacts automatically to login/logout events.
+
+The main challenge is bridging the gap between the React Context (which lives inside the component tree) and the Axios interceptor (which is configured once, outside the component tree). We'll solve this with a clever but simple pattern.
+
+---
+
+### The Goal
+
+1.  Create an `AuthContext` to manage the JWT and user authentication state.
+2.  Create an `AuthProvider` component that encapsulates the logic for logging in, logging out, and persisting the token to `localStorage`.
+3.  Modify the Axios interceptor so it gets the token from a source that is updated by our `AuthContext`.
+4.  Refactor the `App` component to use the `useAuth` hook instead of its own local state.
+
+---
+
+### Step 1: Create the Authentication Context
+
+This will be the heart of our authentication system. It will define the context's shape, provide the `AuthProvider` component, and a custom `useAuth` hook.
+
+Create a new folder `src/context` and a file inside it called `AuthContext.tsx`.
+
+**`src/context/AuthContext.tsx`**
+```tsx
+import React, { createContext, useState, useContext, useEffect, ReactNode } from 'react';
+import { getToken, setToken, removeToken } from '../services/tokenService';
+import { setAuthToken } from '../api/apiClient'; // We will create this function next
+
+// Define the shape of the context data
+interface AuthContextType {
+  token: string | null;
+  isLoggedIn: boolean;
+  login: (token: string) => void;
+  logout: () => void;
+}
+
+// Create the context with a default value
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+// Create the AuthProvider component
+export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  // Initialize state from localStorage
+  const [token, setTokenState] = useState<string | null>(getToken());
+
+  // This effect will run whenever the token state changes.
+  // It updates the token in our api client's header configuration.
+  useEffect(() => {
+    setAuthToken(token);
+  }, [token]);
+
+  const login = (newToken: string) => {
+    setToken(newToken);      // Persist to localStorage
+    setTokenState(newToken); // Update React state
+  };
+
+  const logout = () => {
+    removeToken();      // Remove from localStorage
+    setTokenState(null); // Update React state
+  };
+
+  const value = {
+    token,
+    isLoggedIn: !!token,
+    login,
+    logout,
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};
+
+// Create a custom hook to use the auth context
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};
+```
+
+### Step 2: Update the API Client to be Updatable
+
+Now, we need to modify our `apiClient` so it can receive the token from our React context. We'll export a function that our `AuthProvider` can call. This bridges the gap between the two separate worlds.
+
+**`src/api/apiClient.ts`**
+```typescript
+import axios from 'axios';
+
+// A variable to hold the token. This is outside the interceptor's scope
+// but accessible within the same module.
+let authToken: string | null = null;
+
+// A function to set the token. This will be called from our AuthContext.
+export const setAuthToken = (token: string | null) => {
+  authToken = token;
+};
+
+const apiClient = axios.create({
+  baseURL: 'https://jsonplaceholder.typicode.com',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Request Interceptor
+apiClient.interceptors.request.use(
+  (config) => {
+    // Read the token from our module-level variable
+    if (authToken) {
+      config.headers.Authorization = `Bearer ${authToken}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+export default apiClient;
+```
+
+**How this works:**
+1.  We have a simple variable `authToken` at the module level.
+2.  The interceptor is configured to always read from this variable.
+3.  We export `setAuthToken`, which allows external code (our `AuthProvider`) to update this variable.
+4.  When `AuthProvider`'s state changes, it calls `setAuthToken`, and the interceptor will use the new value on the next request.
+
+### Step 3: Wrap the App with the AuthProvider
+
+The `AuthProvider` needs to be placed high up in the component tree so that all components can access the authentication context.
+
+Modify your `src/main.tsx` file.
+
+**`src/main.tsx`**
+```tsx
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import App from './App.tsx'
+import './index.css'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AuthProvider } from './context/AuthContext'; // Import the AuthProvider
+
+const queryClient = new QueryClient();
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    {/* Wrap the entire app with AuthProvider */}
+    <AuthProvider>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </AuthProvider>
+  </React.StrictMode>,
+)
+```
+
+### Step 4: Refactor the App Component to Use the `useAuth` Hook
+
+Finally, let's simplify our `App.tsx` component. It no longer needs to manage its own `isLoggedIn` state. It can get everything it needs from our new `useAuth` hook.
+
+**`src/App.tsx`**
+```tsx
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
+import { usePosts } from './hooks/usePosts';
+import { useAuth } from './context/AuthContext'; // Import the custom hook
+import './App.css';
+
+function App() {
+  // Get auth state and functions from the context
+  const { isLoggedIn, login, logout } = useAuth();
+  
+  const { data, isLoading, isError, error } = usePosts();
+
+  const handleLogin = () => {
+    // In a real app, you would get this from your authentication API
+    const fakeToken = 'context-based-jwt-token.xyz.789';
+    login(fakeToken); // Use the login function from the context
+  };
+
+  const handleLogout = () => {
+    logout(); // Use the logout function from the context
+  };
+
+  return (
+    <div className="App">
+      <header className="auth-header">
+        {isLoggedIn ? (
+          <div>
+            <span>You are logged in (via Context).</span>
+            <button onClick={handleLogout}>Log Out</button>
+          </div>
+        ) : (
+          <div>
+            <span>You are logged out.</span>
+            <button onClick={handleLogin}>Simulate Login</button>
+          </div>
+        )}
+      </header>
+      
+      <h1>Posts from API</h1>
+      
+      {isLoading && <span>Loading...</span>}
+      {isError && <span>Error: {error.message}</span>}
+
+      <div className="posts-container">
+        {data?.map((post) => (
+          <div key={post.id} className="post-card">
+            <h2>{post.title}</h2>
+            <p>{post.body}</p>
+          </div>
+        ))}
+      </div>
+      <ReactQueryDevtools initialIsOpen={false} />
+    </div>
+  );
+}
+
+export default App;
+```
+
+### Summary of Benefits
+
+Your application now has a much more robust and scalable authentication architecture:
+
+*   **Centralized State:** All auth logic lives within `AuthContext`, making it easy to find and manage.
+*   **Reactivity:** Any component that uses `useAuth()` will automatically re-render when the user logs in or out.
+*   **Clean Components:** Components like `App.tsx` are now much simpler. They just consume the context, they don't contain auth logic.
+*   **Decoupled:** The `apiClient` doesn't know anything about React or Context. It just has a simple function to receive a token, making it highly decoupled and testable.
+*   **Type-Safe:** The `AuthContextType` interface ensures that you're using the context correctly throughout your application.
+
+You can now run `npm run dev` and test it. The functionality will be the same as before, but the underlying architecture is significantly improved. Check the Network tab in your browser's dev tools to confirm the `Authorization` header is being added and removed correctly upon login and logout.
+***
