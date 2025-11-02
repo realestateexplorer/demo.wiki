@@ -1,3 +1,9 @@
+OrcDev
+
+[Shadcn Field + TanStack Form: Full Beginners Tutorial with Docs & Clear Explanations](https://www.youtube.com/watch?v=u6lSUVo5ilM)
+
+[simple-shadcn-tanstack-field-form](https://github.com/TheOrcDev/simple-shadcn-tanstack-field-form)
+***
 explain getting data from Shadcn components using API post call
 ***
 Of course! This is a very common and fundamental task in web development. Let's break down how to get data from Shadcn components and send it to your backend using an API POST call.
