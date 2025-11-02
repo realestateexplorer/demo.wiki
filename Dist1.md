@@ -2310,3 +2310,226 @@ Open your browser to `http://localhost:5173` (or whatever URL the terminal shows
 
 You have now successfully created a basic but powerful React project using Vite, TypeScript, Axios, and TanStack Query.
 ***
+add JWT token interceptor to the code above
+***
+Of course! Adding a JWT (JSON Web Token) interceptor is a crucial step for any application that requires authentication. We'll use an Axios interceptor to automatically attach the `Authorization` header to every outgoing request.
+
+Here’s how to modify the previous project to include JWT handling.
+
+---
+
+### The Goal
+
+We want our `apiClient` to:
+1.  Check for a JWT stored somewhere (we'll use `localStorage` for this example).
+2.  If a token exists, automatically add it to the `Authorization` header of every outgoing API request.
+3.  If no token exists, send the request without the header.
+
+We will also add simple "Login" and "Logout" buttons to the UI to simulate getting and clearing the token.
+
+---
+
+### Step 1: Create a Token Management Service
+
+It's good practice to abstract away the direct interaction with `localStorage`. This makes your code cleaner and easier to change later if you decide to store the token differently (e.g., in memory or cookies).
+
+Create a new folder `src/services` and a file inside it named `tokenService.ts`.
+
+**`src/services/tokenService.ts`**
+```typescript
+const TOKEN_KEY = 'my_jwt_token';
+
+// Function to get the token from localStorage
+export const getToken = (): string | null => {
+  return localStorage.getItem(TOKEN_KEY);
+};
+
+// Function to save the token to localStorage
+export const setToken = (token: string): void => {
+  localStorage.setItem(TOKEN_KEY, token);
+};
+
+// Function to remove the token from localStorage
+export const removeToken = (): void => {
+  localStorage.removeItem(TOKEN_KEY);
+};
+```
+
+### Step 2: Update the API Client with the Interceptor
+
+Now, we'll modify our `apiClient` to use an Axios request interceptor. This interceptor is a function that runs *before* each request is sent.
+
+Update the file `src/api/apiClient.ts`.
+
+**`src/api/apiClient.ts`**
+```typescript
+import axios from 'axios';
+import { getToken } from '../services/tokenService'; // Import the token service
+
+const apiClient = axios.create({
+  baseURL: 'https://jsonplaceholder.typicode.com',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// === Request Interceptor ===
+// This will run before every request
+apiClient.interceptors.request.use(
+  (config) => {
+    // Get the token from our token service
+    const token = getToken();
+
+    // If the token exists, add it to the Authorization header
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    // Must return the config object, otherwise the request will be blocked
+    return config;
+  },
+  (error) => {
+    // Handle request errors here
+    return Promise.reject(error);
+  }
+);
+
+export default apiClient;
+```
+
+**What's happening here?**
+*   `apiClient.interceptors.request.use(...)` registers a function to be executed for every outgoing request made with this Axios instance.
+*   The function receives the request `config` object.
+*   We call `getToken()` to retrieve our token.
+*   If a token is found, we add it to `config.headers.Authorization` in the standard `Bearer <token>` format.
+*   Finally, we **must return the `config` object** for the request to proceed.
+
+### Step 3: Simulate Login/Logout in the UI
+
+To test this, we'll update our `App.tsx` component to allow us to "log in" (set a fake token) and "log out" (remove the token).
+
+**`src/App.tsx`**
+```tsx
+import { useState } from 'react';
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
+import { usePosts } from './hooks/usePosts';
+import { setToken, removeToken, getToken } from './services/tokenService';
+import './App.css';
+
+function App() {
+  // Check if a token exists on initial load
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(!!getToken());
+
+  const { data, isLoading, isError, error, refetch } = usePosts();
+
+  const handleLogin = () => {
+    // In a real app, you would get this from your authentication API
+    const fakeToken = 'fake-jwt-token-for-demo-purposes.abc.123';
+    setToken(fakeToken);
+    setIsLoggedIn(true);
+    // Optional: refetch data after logging in if needed
+    refetch(); 
+  };
+
+  const handleLogout = () => {
+    removeToken();
+    setIsLoggedIn(false);
+  };
+
+  return (
+    <div className="App">
+      <header className="auth-header">
+        {isLoggedIn ? (
+          <div>
+            <span>You are logged in.</span>
+            <button onClick={handleLogout}>Log Out</button>
+          </div>
+        ) : (
+          <div>
+            <span>You are logged out.</span>
+            <button onClick={handleLogin}>Simulate Login</button>
+          </div>
+        )}
+      </header>
+      
+      <h1>Posts from API</h1>
+      
+      {/* Loading state */}
+      {isLoading && <span>Loading...</span>}
+
+      {/* Error state */}
+      {isError && <span>Error: {error.message}</span>}
+
+      {/* Success state */}
+      <div className="posts-container">
+        {data?.map((post) => (
+          <div key={post.id} className="post-card">
+            <h2>{post.title}</h2>
+            <p>{post.body}</p>
+          </div>
+        ))}
+      </div>
+      <ReactQueryDevtools initialIsOpen={false} />
+    </div>
+  );
+}
+
+export default App;
+```
+
+### Step 4: Add Some Styling for the New UI (Optional)
+
+Let's add a bit of styling for the login/logout header in `src/App.css`.
+
+**`src/App.css` (add this to the existing styles)**
+```css
+/* ... existing styles ... */
+
+.auth-header {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 1rem;
+  background-color: #f0f0f0;
+  border-radius: 8px;
+  margin-bottom: 2rem;
+}
+
+.auth-header span {
+  margin-right: 1rem;
+  font-weight: bold;
+}
+
+.auth-header button {
+  padding: 0.5rem 1rem;
+  border: 1px solid #535bf2;
+  background-color: white;
+  color: #535bf2;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+}
+
+.auth-header button:hover {
+  background-color: #535bf2;
+  color: white;
+}
+```
+
+### How to Verify It's Working
+
+1.  **Run the app:** `npm run dev`
+2.  **Open Developer Tools:** In your browser, open the developer tools and go to the **Network** tab.
+3.  **Initial State:** When the page loads, a request is made to `/posts`. Click on this request in the Network tab, go to the "Headers" section, and scroll down to "Request Headers". You will **not** see an `Authorization` header.
+4.  **Simulate Login:** Click the "Simulate Login" button.
+5.  **Refetch Data:**
+    *   TanStack Query might automatically refetch when the window is refocused. If it does, a new `/posts` request will appear.
+    *   If not, simply reload the page.
+6.  **Check the New Request:** Click on the new `/posts` request in the Network tab. This time, under "Request Headers," you will see the header we added:
+    ```
+    Authorization: Bearer fake-jwt-token-for-demo-purposes.abc.123
+    ```
+7.  **Log Out:** Click the "Log Out" button and reload the page. The `Authorization` header will be gone from the request again.
+
+You have now successfully implemented a JWT interceptor that automatically handles authentication headers for all your API calls! This is a scalable and maintainable pattern for building authenticated React applications.
+***
