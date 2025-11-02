@@ -2061,3 +2061,252 @@ Now, we'll refactor our app to use the new authentication flow.
     *   Click "Log Out" to clear the token and return to the login form.
     *   Refresh the page while logged in. You should remain logged in because the `AuthProvider` reads the token from `localStorage` on initial load.
 ***
+create basic React/Vite/Typescript project that uses axios and tanstack query for communication with backend apis
+***
+Of course! Here is a complete, step-by-step guide to creating a basic React/Vite/TypeScript project that uses Axios for making HTTP requests and TanStack Query (formerly React Query) for managing server state.
+
+This setup is a modern and powerful foundation for any data-driven React application.
+
+### Why this stack?
+*   **Vite:** An incredibly fast build tool and development server.
+*   **React:** The leading UI library.
+*   **TypeScript:** Adds static typing for more robust and maintainable code.
+*   **Axios:** A popular, promise-based HTTP client for making API requests.
+*   **TanStack Query:** A library that simplifies fetching, caching, synchronizing, and updating server state in your React applications. It handles loading states, errors, caching, refetching, and much more, right out of the box.
+
+---
+
+### Step 1: Create the Vite + React + TypeScript Project
+
+Open your terminal and run the following command. This will scaffold a new project using the official `react-ts` template.
+
+```bash
+# npm
+npm create vite@latest my-tanstack-app -- --template react-ts
+
+# yarn
+# yarn create vite my-tanstack-app --template react-ts
+
+# pnpm
+# pnpm create vite my-tanstack-app --template react-ts
+```
+
+Follow the prompts, then navigate into the new project directory and install the initial dependencies.
+
+```bash
+cd my-tanstack-app
+npm install
+```
+
+### Step 2: Install Axios and TanStack Query
+
+Now, let's add the necessary libraries for data fetching. We'll also install the TanStack Query Devtools, which are extremely helpful for development.
+
+```bash
+# Install the core libraries
+npm install axios @tanstack/react-query
+
+# Install the devtools as a development dependency
+npm install @tanstack/react-query-devtools --save-dev
+```
+
+### Step 3: Set Up the API Client (Axios)
+
+It's a good practice to create a centralized Axios instance that you can reuse throughout your application. This makes it easy to configure things like a base URL or headers.
+
+Create a new folder `src/api` and a file inside it called `apiClient.ts`.
+
+**`src/api/apiClient.ts`**
+```typescript
+import axios from 'axios';
+
+// We'll use JSONPlaceholder as a fake API for this example
+const apiClient = axios.create({
+  baseURL: 'https://jsonplaceholder.typicode.com',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+export default apiClient;
+```
+
+### Step 4: Wrap the App with the QueryClientProvider
+
+TanStack Query requires a `QueryClient` and a `QueryClientProvider` at the root of your application. This provider makes the query client and its cache available to all child components.
+
+Modify your `src/main.tsx` file.
+
+**`src/main.tsx`**
+```tsx
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import App from './App.tsx'
+import './index.css'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+// Create a client
+const queryClient = new QueryClient();
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    {/* Provide the client to your App */}
+    <QueryClientProvider client={queryClient}>
+      <App />
+    </QueryClientProvider>
+  </React.StrictMode>,
+)
+```
+
+### Step 5: Define Types and Create a Data Fetching Hook
+
+Let's fetch a list of posts from our fake API.
+
+First, define the type for a single post. This is where TypeScript shines.
+
+Create a new folder `src/types` and a file inside it called `post.ts`.
+
+**`src/types/post.ts`**
+```typescript
+export interface Post {
+  userId: number;
+  id: number;
+  title: string;
+  body: string;
+}
+```
+
+Next, create a custom hook that uses TanStack Query's `useQuery` hook to fetch the data. This encapsulates the data-fetching logic, making it reusable and clean.
+
+Create a new folder `src/hooks` and a file inside it called `usePosts.ts`.
+
+**`src/hooks/usePosts.ts`**
+```typescript
+import { useQuery } from '@tanstack/react-query';
+import apiClient from '../api/apiClient';
+import { Post } from '../types/post';
+
+// The actual fetching function that uses our axios instance
+const fetchPosts = async (): Promise<Post[]> => {
+  const { data } = await apiClient.get<Post[]>('/posts');
+  return data;
+};
+
+// The custom hook
+export const usePosts = () => {
+  return useQuery({
+    queryKey: ['posts'], // A unique key for this query
+    queryFn: fetchPosts,    // The function that will fetch the data
+  });
+};
+```
+**Key Concepts here:**
+*   `queryKey`: An array that uniquely identifies this query. TanStack Query uses this for caching. If you fetch posts with an ID, it might be `['posts', postId]`.
+*   `queryFn`: An async function that must return a promise. This is where you perform your data fetching.
+
+### Step 6: Use the Hook in a Component
+
+Now we can use our new `usePosts` hook inside our main `App` component to display the data.
+
+Modify `src/App.tsx` to use the hook and render the data. TanStack Query provides convenient states like `isLoading`, `isError`, and `data`.
+
+**`src/App.tsx`**
+```tsx
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
+import { usePosts } from './hooks/usePosts';
+import './App.css';
+
+function App() {
+  const { data, isLoading, isError, error } = usePosts();
+
+  // Loading state
+  if (isLoading) {
+    return <span>Loading...</span>;
+  }
+
+  // Error state
+  if (isError) {
+    return <span>Error: {error.message}</span>;
+  }
+
+  // Success state
+  return (
+    <div className="App">
+      <h1>Posts from API</h1>
+      <div className="posts-container">
+        {data?.map((post) => (
+          <div key={post.id} className="post-card">
+            <h2>{post.title}</h2>
+            <p>{post.body}</p>
+          </div>
+        ))}
+      </div>
+      {/* Add the devtools to your component tree */}
+      <ReactQueryDevtools initialIsOpen={false} />
+    </div>
+  );
+}
+
+export default App;
+```
+
+We've also added the `<ReactQueryDevtools />` component here. This will render a floating icon in your app during development that gives you powerful tools to inspect your queries, view cached data, and much more.
+
+### Step 7: Add Some Basic Styling (Optional)
+
+To make it look a bit better, replace the contents of `src/App.css` with this:
+
+**`src/App.css`**
+```css
+#root {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 2rem;
+  text-align: center;
+}
+
+h1 {
+  color: #535bf2;
+}
+
+.posts-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  margin-top: 2rem;
+}
+
+.post-card {
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 1rem;
+  text-align: left;
+  background-color: #f9f9f9;
+}
+
+.post-card h2 {
+  margin-top: 0;
+  font-size: 1.2rem;
+  color: #333;
+}
+
+.post-card p {
+  color: #666;
+}
+```
+
+### Step 8: Run the Application
+
+You're all set! Run the development server from your terminal:
+
+```bash
+npm run dev
+```
+
+Open your browser to `http://localhost:5173` (or whatever URL the terminal shows). You should see:
+1.  A "Loading..." message briefly.
+2.  A list of blog posts fetched from the JSONPlaceholder API.
+3.  A small TanStack Query logo in the corner. Click it to open the Devtools!
+
+You have now successfully created a basic but powerful React project using Vite, TypeScript, Axios, and TanStack Query.
+***
