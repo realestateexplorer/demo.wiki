@@ -1644,3 +1644,420 @@ Navigate to `http://localhost:5173` (or whatever port Vite is using).
 4.  **Submission State**: The "Sign in" button will be disabled until the form is valid, and it will show a "Signing in..." message during the fake submission delay.
 5.  **Debug View**: The `pre` tag at the bottom shows you the entire form state in real-time, which is fantastic for development.
 ***
+add axios to the project above to handle post requests and jwt token injection
+***
+Of course. Let's upgrade our project to use **Axios** for handling POST requests and, more importantly, implement a robust pattern for **injecting JWT tokens** into outgoing requests using Axios interceptors.
+
+This is a critical part of any real-world application that requires authentication.
+
+We will build a simple authentication flow:
+1.  A user submits a login form.
+2.  We **POST** the credentials to a mock backend using Axios.
+3.  The backend returns a JWT token upon successful login.
+4.  We store this token securely in `localStorage`.
+5.  An **Axios interceptor** will automatically attach this token as an `Authorization` header to all subsequent API requests.
+6.  We'll create a "protected" area that fetches user data only if the token is valid.
+7.  The interceptor will also handle 401 Unauthorized errors by automatically logging the user out.
+
+---
+
+### Step 1: Install Axios
+
+First, add Axios to the project.
+
+```bash
+npm install axios
+```
+
+### Step 2: Set Up a Mock Backend with JWT Logic
+
+`json-server` alone can't generate JWTs. We'll use a small custom Node.js script with `express` and `jsonwebtoken` to simulate a real authentication server.
+
+1.  **Install dev dependencies for the mock server:**
+    ```bash
+    npm install -D express jsonwebtoken cors body-parser
+    ```
+
+2.  **Create a `server.js` file** in the root of your project:
+
+    ```javascript
+    // server.js
+    const express = require('express');
+    const jwt = require('jsonwebtoken');
+    const cors = require('cors');
+    const bodyParser = require('body-parser');
+
+    const app = express();
+    const PORT = 3001;
+    const JWT_SECRET = 'your-super-secret-key-that-is-at-least-32-chars-long';
+
+    app.use(cors());
+    app.use(bodyParser.json());
+
+    // --- 1. Login Endpoint (POST) ---
+    app.post('/api/login', (req, res) => {
+      const { email, password } = req.body;
+
+      console.log(`Login attempt for: ${email}`);
+
+      // In a real app, you'd check a database
+      if (email === 'user@example.com' && password === 'password123') {
+        const user = { id: '1', email: 'user@example.com', name: 'John Doe' };
+
+        // Create a JWT that expires in 15 minutes
+        const token = jwt.sign(user, JWT_SECRET, { expiresIn: '15m' });
+
+        return res.json({ token });
+      }
+
+      return res.status(401).json({ message: 'Invalid credentials' });
+    });
+
+    // --- 2. Protected Endpoint (GET) ---
+    app.get('/api/profile', (req, res) => {
+      const authHeader = req.headers.authorization;
+
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({ message: 'No token provided' });
+      }
+
+      const token = authHeader.split(' ')[1];
+
+      try {
+        const user = jwt.verify(token, JWT_SECRET);
+        // In a real app, you might fetch fresh user data from the DB here
+        res.json({ id: user.id, email: user.email, name: user.name });
+      } catch (error) {
+        return res.status(401).json({ message: 'Invalid or expired token' });
+      }
+    });
+
+
+    app.listen(PORT, () => {
+      console.log(`Mock JWT server running on http://localhost:${PORT}`);
+      console.log('---');
+      console.log('Login with:');
+      console.log('Email: user@example.com');
+      console.log('Password: password123');
+      console.log('---');
+    });
+    ```
+
+3.  **Run the mock server:**
+    Open a *new terminal* and run this script. Keep it running.
+    ```bash
+    node server.js
+    ```
+
+### Step 3: Create the Axios API Client with Interceptors
+
+This is where the magic happens. We'll create a centralized Axios instance that handles all token logic.
+
+Create a new file: **`src/lib/api.ts`**
+
+```typescript
+// src/lib/api.ts
+import axios from 'axios';
+
+const API_BASE_URL = 'http://localhost:3001/api';
+
+export const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+});
+
+// =========================================================================
+// 1. Request Interceptor to Inject JWT Token
+// =========================================================================
+apiClient.interceptors.request.use(
+  (config) => {
+    // Get the token from localStorage
+    const token = localStorage.getItem('authToken');
+
+    // If the token exists, add it to the Authorization header
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    return config;
+  },
+  (error) => {
+    // Handle request errors
+    return Promise.reject(error);
+  }
+);
+
+
+// =========================================================================
+// 2. Response Interceptor to Handle 401 Errors (e.g., expired token)
+// =========================================================================
+apiClient.interceptors.response.use(
+  (response) => {
+    // If the request was successful, just return the response
+    return response;
+  },
+  (error) => {
+    // Check if the error is a 401 Unauthorized
+    if (error.response && error.response.status === 401) {
+      // Remove the expired/invalid token
+      localStorage.removeItem('authToken');
+
+      // You could also dispatch a global state update here (e.g., Redux, Zustand)
+      console.error('Unauthorized access - logging out.');
+
+      // Redirect to the login page
+      // A hard refresh is a simple way to reset all app state
+      window.location.href = '/'; 
+    }
+
+    // Return the error to be caught by the calling function
+    return Promise.reject(error);
+  }
+);
+```
+
+### Step 4: Create an Authentication Context
+
+To manage the user's login state across the entire application, a React Context is the ideal solution.
+
+Create a new file: **`src/context/AuthContext.tsx`**
+
+```tsx
+// src/context/AuthContext.tsx
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { apiClient } from '@/lib/api';
+
+interface User {
+  id: string;
+  name: string;
+  email: string;
+}
+
+interface AuthContextType {
+  token: string | null;
+  user: User | null;
+  isLoading: boolean;
+  login: (token: string) => Promise<void>;
+  logout: () => void;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem('authToken'));
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchUserProfile = async () => {
+      if (token) {
+        try {
+          const response = await apiClient.get('/profile');
+          setUser(response.data);
+        } catch (error) {
+          console.error("Failed to fetch profile, token might be invalid.", error);
+          // The response interceptor will handle the logout
+        }
+      }
+      setIsLoading(false);
+    };
+
+    fetchUserProfile();
+  }, [token]);
+
+  const login = async (newToken: string) => {
+    localStorage.setItem('authToken', newToken);
+    setToken(newToken);
+    setIsLoading(true); // Trigger re-fetch of profile
+  };
+
+  const logout = () => {
+    localStorage.removeItem('authToken');
+    setToken(null);
+    setUser(null);
+  };
+
+  return (
+    <AuthContext.Provider value={{ token, user, isLoading, login, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+}
+```
+
+### Step 5: Update the Application Structure
+
+Now, we'll refactor our app to use the new authentication flow.
+
+1.  **Wrap the app in `AuthProvider`:**
+
+    Modify **`src/main.tsx`**:
+    ```tsx
+    // src/main.tsx
+    import React from 'react'
+    import ReactDOM from 'react-dom/client'
+    import App from './App.tsx'
+    import './index.css'
+    import { AuthProvider } from './context/AuthContext.tsx'
+
+    ReactDOM.createRoot(document.getElementById('root')!).render(
+      <React.StrictMode>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </React.StrictMode>,
+    )
+    ```
+
+2.  **Create Separate `LoginForm` and `Dashboard` Components:**
+
+    **`src/components/LoginForm.tsx`** (This is the refactored form from our previous example)
+    ```tsx
+    // src/components/LoginForm.tsx
+    import { useForm } from "@tanstack/react-form";
+    import { zodValidator } from "@tanstack/zod-form-adapter";
+    import { z } from "zod";
+    import { Field } from "@/components/FormFields";
+    import { Button } from "@/components/ui/button";
+    import { toast } from "sonner";
+    import { apiClient } from "@/lib/api";
+    import { useAuth } from "@/context/AuthContext";
+
+    const loginSchema = z.object({
+        email: z.string().email("Please enter a valid email address."),
+        password: z.string().min(8, "Password must be at least 8 characters long."),
+    });
+
+    export function LoginForm() {
+        const { login } = useAuth();
+        const form = useForm({
+            defaultValues: { email: "", password: "" },
+            onSubmit: async ({ value }) => {
+                try {
+                    const response = await apiClient.post('/login', value);
+                    toast.success("Login successful!");
+                    await login(response.data.token);
+                } catch (error: any) {
+                    const errorMessage = error.response?.data?.message || "Login failed. Please try again.";
+                    toast.error(errorMessage);
+                }
+            },
+            validatorAdapter: zodValidator,
+        });
+
+        return (
+            <div className="w-full max-w-md p-8 space-y-8 border rounded-lg shadow-sm bg-card">
+                <div>
+                    <h2 className="text-center text-3xl font-extrabold text-card-foreground">
+                        Sign in to your account
+                    </h2>
+                </div>
+                <form
+                    onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}
+                    className="space-y-6"
+                >
+                    <form.Field name="email" validators={{ onChange: loginSchema.shape.email }}
+                        children={() => (
+                            <Field form={form} name="email" label="Email Address" type="email" placeholder="user@example.com" />
+                        )}
+                    />
+                    <form.Field name="password" validators={{ onChange: loginSchema.shape.password }}
+                        children={() => (
+                            <Field form={form} name="password" label="Password" type="password" placeholder="password123" />
+                        )}
+                    />
+                    <div>
+                        <form.Subscribe
+                            selector={(state) => [state.canSubmit, state.isSubmitting]}
+                            children={([canSubmit, isSubmitting]) => (
+                                <Button type="submit" className="w-full" disabled={!canSubmit || isSubmitting}>
+                                    {isSubmitting ? "Signing in..." : "Sign in"}
+                                </Button>
+                            )}
+                        />
+                    </div>
+                </form>
+            </div>
+        );
+    }
+    ```
+
+    **`src/components/Dashboard.tsx`**
+    ```tsx
+    // src/components/Dashboard.tsx
+    import { useAuth } from "@/context/AuthContext";
+    import { Button } from "./ui/button";
+
+    export function Dashboard() {
+        const { user, logout } = useAuth();
+
+        if (!user) {
+            return <div>Loading user profile...</div>;
+        }
+
+        return (
+            <div className="w-full max-w-md p-8 space-y-6 border rounded-lg shadow-sm bg-card">
+                <h1 className="text-2xl font-bold text-card-foreground">Welcome back, {user.name}!</h1>
+                <div className="space-y-2">
+                    <p><span className="font-semibold">ID:</span> {user.id}</p>
+                    <p><span className="font-semibold">Email:</span> {user.email}</p>
+                </div>
+                <Button onClick={logout} variant="outline" className="w-full">
+                    Log Out
+                </Button>
+            </div>
+        );
+    }
+    ```
+
+3.  **Update `App.tsx` to act as a router:**
+
+    ```tsx
+    // src/App.tsx
+    import { useAuth } from './context/AuthContext';
+    import { LoginForm } from './components/LoginForm';
+    import { Dashboard } from './components/Dashboard';
+    import { Toaster } from './components/ui/sonner';
+
+    function App() {
+      const { token, isLoading } = useAuth();
+
+      // Show a global loading spinner while checking auth status
+      if (isLoading) {
+        return (
+          <div className="min-h-screen bg-background flex items-center justify-center">
+            <div>Loading...</div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="min-h-screen bg-background flex items-center justify-center">
+          <Toaster richColors />
+          {token ? <Dashboard /> : <LoginForm />}
+        </div>
+      );
+    }
+
+    export default App;
+    ```
+
+### Final Check
+
+1.  Make sure your mock server is running (`node server.js`).
+2.  Run your Vite dev server (`npm run dev`).
+3.  Go to `http://localhost:5173`.
+4.  **Test the flow:**
+    *   Try to log in with wrong credentials (`test@test.com` / `wrongpass`) -> You should see an error toast.
+    *   Log in with the correct credentials (`user@example.com` / `password123`).
+    *   You should be redirected to the Dashboard, which shows your user info fetched from the protected `/api/profile` endpoint.
+    *   Click "Log Out" to clear the token and return to the login form.
+    *   Refresh the page while logged in. You should remain logged in because the `AuthProvider` reads the token from `localStorage` on initial load.
+***
