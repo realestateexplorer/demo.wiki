@@ -3429,3 +3429,337 @@ app.listen(port, () => {
 8.  **Route Handler (Backend):** The main handler for `POST /api/users` runs. It can now trust that the request is from an authenticated user and can access `req.user` to know who they are.
 9.  **Response:** The backend processes the data and sends a success response back to the frontend.
 ***
+convert provided code into the context based version
+***
+Of course. Converting the authentication logic into a context-based version is an excellent step. It's the standard way to manage global state like user authentication in a React application.
+
+This approach will centralize your authentication logic, making it accessible to any component without prop drilling, and ensuring your UI reacts automatically to changes in auth state (like logging in or out).
+
+Here is a complete guide to refactoring the previous code into a context-based architecture.
+
+### Why Use a Context for Authentication?
+
+*   **Centralized State:** One single source of truth for the user's authentication status, token, and profile.
+*   **Accessibility:** Any component in the tree can access the auth state without passing props down multiple levels.
+*   **Reactivity:** Components that use the context will automatically re-render when the auth state changes (e.g., user logs in/out).
+*   **Clean Separation:** The `AuthProvider` handles the logic (talking to `localStorage`, decoding tokens), while components just consume the state and functions.
+
+---
+
+### Step 1: Create the Authentication Context
+
+First, we'll create the context itself, the provider component that will hold all the logic, and a custom hook to make consuming the context easy.
+
+`src/context/AuthContext.tsx`
+```tsx
+"use client";
+
+import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { jwtDecode } from "jwt-decode"; // Install with: npm install jwt-decode
+import apiClient from "@/lib/api";
+
+// Define the shape of the user object you get from decoding the JWT
+interface User {
+  id: string;
+  name: string;
+  // ... any other fields in your JWT payload
+}
+
+// Define the shape of the context value
+interface AuthContextType {
+  user: User | null;
+  token: string | null;
+  isLoading: boolean;
+  login: (token: string) => void;
+  logout: () => void;
+}
+
+// Create the context with a default value
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+// Create the AuthProvider component
+export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true); // Start with loading true
+
+  // This effect runs once on mount to check for an existing session
+  useEffect(() => {
+    try {
+      const storedToken = localStorage.getItem("authToken");
+      if (storedToken) {
+        const decodedUser: User = jwtDecode(storedToken);
+        // Optional: Check if token is expired here
+        setUser(decodedUser);
+        setToken(storedToken);
+        // Important: Update the API client's token
+        apiClient.defaults.headers.common['Authorization'] = `Bearer ${storedToken}`;
+      }
+    } catch (error) {
+      console.error("Failed to initialize auth state:", error);
+      // Clear out any invalid state
+      logout();
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const login = (newToken: string) => {
+    localStorage.setItem("authToken", newToken);
+    const decodedUser: User = jwtDecode(newToken);
+    setUser(decodedUser);
+    setToken(newToken);
+    // Set the authorization header for all subsequent requests
+    apiClient.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
+  };
+
+  const logout = () => {
+    localStorage.removeItem("authToken");
+    setUser(null);
+    setToken(null);
+    // Remove the authorization header
+    delete apiClient.defaults.headers.common['Authorization'];
+  };
+
+  const value = {
+    user,
+    token,
+    isLoading,
+    login,
+    logout,
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};
+
+// Create a custom hook for easy consumption
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return context;
+};
+```
+
+### Step 2: Update the API Client (Simpler Interceptor)
+
+The `AuthProvider` is now the single source of truth. We can simplify the Axios interceptor. Instead of it reading from `localStorage`, the `AuthProvider` will directly set the authorization header on the `apiClient` instance whenever the token changes.
+
+`src/lib/api.ts`
+```typescript
+// src/lib/api.ts
+import axios from "axios";
+
+const apiClient = axios.create({
+  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api",
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+
+// The request interceptor is now much simpler, or even unnecessary
+// since the AuthProvider sets the header directly.
+// However, a response interceptor for handling 401s is still very useful.
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response && error.response.status === 401) {
+      // This is a great place to trigger a global logout
+      // Note: We can't use the `useAuth` hook here directly.
+      // A common pattern is to dispatch a custom event that the AuthProvider listens for.
+      window.dispatchEvent(new Event('auth-error'));
+      console.log("Unauthorized, redirecting...");
+    }
+    return Promise.reject(error);
+  }
+);
+
+export default apiClient;
+```
+*(For advanced use, you can set up a listener in `AuthProvider` for the `auth-error` event to call `logout()` automatically).*
+
+### Step 3: Wrap Your Application with the `AuthProvider`
+
+In your main layout file, wrap your application with the `AuthProvider` so that all pages and components have access to the context.
+
+`src/app/layout.tsx`
+```tsx
+import type { Metadata } from "next";
+import { Inter } from "next/font/google";
+import "./globals.css";
+import { AuthProvider } from "@/context/AuthContext"; // Import the provider
+
+const inter = Inter({ subsets: ["latin"] });
+
+export const metadata: Metadata = {
+  title: "Create Next App",
+  description: "Generated by create next app",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en">
+      <body className={inter.className}>
+        {/* Wrap everything inside the AuthProvider */}
+        <AuthProvider>
+          {children}
+        </AuthProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+### Step 4: Refactor the `ProfileForm` to Use the Context
+
+Now, our form component becomes much smarter. It can use the `useAuth` hook to know if a user is logged in and display content conditionally.
+
+`src/app/user-profile/page.tsx`
+```tsx
+"use client";
+
+import { useAuth } from "@/context/AuthContext"; // Import the custom hook
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { toast } from "@/components/ui/use-toast";
+import { profileFormSchema, ProfileFormValues } from "./schema";
+import { Button } from "@/components/ui/button";
+import { Form, FormField, /*... other shadcn imports*/ } from "@/components/ui/form";
+import apiClient from "@/lib/api";
+
+export default function ProfileFormPage() {
+  const { user, isLoading } = useAuth(); // Consume the context
+
+  // 1. Handle loading and unauthenticated states
+  if (isLoading) {
+    return <div>Loading session...</div>;
+  }
+
+  if (!user) {
+    return (
+      <div>
+        <h1>Access Denied</h1>
+        <p>You must be logged in to view this page.</p>
+        {/* Optionally, add a <Link href="/login">Login</Link> component */}
+      </div>
+    );
+  }
+
+  // 2. If authenticated, render the form
+  return <ProfileForm />;
+}
+
+// Keep the form as its own component for clarity
+function ProfileForm() {
+  const { user } = useAuth(); // Can grab user info for default values
+
+  const form = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileFormSchema),
+    defaultValues: {
+      username: user?.name || "", // Pre-fill from the token
+      email: "", // You'd likely get this from a dedicated user profile API call
+      bio: "",
+      newsletter: false,
+    },
+  });
+
+  const { isSubmitting } = form.formState;
+
+  async function onSubmit(data: ProfileFormValues) {
+    try {
+      // The API client automatically has the token thanks to the AuthProvider
+      const response = await apiClient.post("/users", data);
+      
+      console.log("Backend response:", response.data);
+      toast({
+        title: "Success!",
+        description: "Your profile has been updated.",
+      });
+
+    } catch (error) {
+      const errorMessage = error.response?.data?.message || "Failed to update profile.";
+      toast({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    }
+  }
+
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-4">Edit Profile for {user?.name}</h1>
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+          {/* ... All your FormField components ... */}
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Saving..." : "Save Changes"}
+          </Button>
+        </form>
+      </Form>
+    </>
+  );
+}
+```
+
+### Step 5 (Bonus): A Login Component to Tie It All Together
+
+To see the full flow, here's how a login component would use the `login` function from your context.
+
+`src/app/login/page.tsx`
+```tsx
+"use client";
+
+import { useState } from "react";
+import { useAuth } from "@/context/AuthContext";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import apiClient from "@/lib/api";
+
+export default function LoginPage() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const { login } = useAuth();
+  const router = useRouter();
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    try {
+      // Your backend would have a public /auth/login endpoint
+      const response = await apiClient.post("/auth/login", { email, password });
+      const { token } = response.data;
+
+      if (token) {
+        // Call the login function from context!
+        login(token);
+        // Redirect to a protected page
+        router.push("/user-profile");
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || "Invalid credentials.");
+    }
+  };
+
+  return (
+    <form onSubmit={handleLogin} className="space-y-4">
+      <h2>Login</h2>
+      <Input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      <Input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      {error && <p className="text-red-500">{error}</p>}
+      <Button type="submit">Log In</Button>
+    </form>
+  );
+}
+```
+
+You have now successfully refactored your application to use a robust, clean, and scalable context-based authentication system.
+***
