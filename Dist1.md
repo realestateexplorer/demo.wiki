@@ -4167,3 +4167,304 @@ public class ProfileController : ControllerBase
 ```
 Now, if you try to submit the form without a valid JWT, the .NET API will reject the request with a **401 Unauthorized** error, which your frontend's `catch` block will handle perfectly. If you provide a valid token, the request will succeed, and you can securely identify the user on the backend.
 ***
+as a second option, explain how to collect data from shadcn tanstack form and send these data to back end .Net core api
+***
+Of course! This is an excellent question. **TanStack Form** is a powerful, modern, and "headless" alternative to `react-hook-form`. It's gaining popularity for its type-safety, framework-agnostic nature, and deep integration with the TanStack ecosystem.
+
+Let's break down how to use `TanStack Form` with `shadcn/ui` to collect data and send it to a **.NET Core Web API**.
+
+### Why Choose TanStack Form?
+
+*   **Truly Headless:** It provides the logic and state, giving you 100% control over your markup and styling. This fits perfectly with `shadcn/ui`.
+*   **Type-Safe from the Ground Up:** It has fantastic TypeScript support without needing a separate resolver library for basic validation.
+*   **Framework Agnostic:** While we're using it with React, its core can be used with Solid, Vue, etc.
+*   **Built-in Validation:** It has its own lightweight, built-in validation API. You can also plug in adapters for libraries like Zod if you prefer.
+
+The backend part will be **identical** to the one in the `react-hook-form` example. A well-designed API doesn't care which form library you use on the frontend. We will focus on the frontend changes and include the .NET code again for completeness.
+
+---
+
+### Part 1: The Frontend (React + TanStack Form)
+
+#### Step 1: Install Dependencies
+
+First, you need the TanStack Form library. We'll also add the Zod adapter, as it's a very common and powerful pattern.
+
+```bash
+npm install @tanstack/react-form
+# Optional but recommended for powerful validation
+npm install @tanstack/zod-form-adapter zod
+```
+
+#### Step 2: Create the Form Logic with `useForm`
+
+This is where you define the form's behavior, default values, validation, and submission handler.
+
+`src/app/user-profile/tanstack-form.tsx`
+```tsx
+"use client";
+
+import { useForm } from "@tanstack/react-form";
+import { zodValidator } from "@tanstack/zod-form-adapter";
+import { z } from "zod";
+
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/use-toast";
+
+import apiClient from "@/lib/api"; // Your configured Axios instance
+
+// Define a type for your form values
+type ProfileFormValues = {
+  username: string;
+  email: string;
+  bio?: string;
+};
+
+export default function TanstackProfileForm() {
+  const form = useForm<ProfileFormValues>({
+    // 1. Define default values
+    defaultValues: {
+      username: "",
+      email: "",
+      bio: "",
+    },
+    // 2. Define the submission handler
+    onSubmit: async ({ value }) => {
+      // 'value' contains the validated form data
+      console.log("Submitting to .NET API:", value);
+      try {
+        const response = await apiClient.post("/Profile", value);
+        toast({
+          title: "Success!",
+          description: "Profile updated successfully.",
+        });
+        console.log("Response from .NET API:", response.data);
+      } catch (error) {
+        const errorMessage = error.response?.data?.title || "Failed to update profile.";
+        toast({
+          title: "Error",
+          description: errorMessage,
+          variant: "destructive",
+        });
+      }
+    },
+    // 3. (Optional) Plug in a validator adapter
+    validatorAdapter: zodValidator,
+  });
+
+  return (
+    <div>
+      <h1 className="text-2xl font-bold mb-4">Edit Profile (TanStack Form)</h1>
+      {/* The form element listens to the form instance's submit handler */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          form.handleSubmit();
+        }}
+        className="space-y-8"
+      >
+        {/* Username Field */}
+        <form.Field
+          name="username"
+          // Add validation rules directly to the field
+          validators={{
+            onChange: z
+              .string()
+              .min(2, "Username must be at least 2 characters."),
+          }}
+          children={(field) => (
+            <div className="space-y-2">
+              <Label htmlFor={field.name}>Username</Label>
+              <Input
+                id={field.name}
+                name={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              />
+              {/* Error Message Display */}
+              <FieldInfo field={field} />
+            </div>
+          )}
+        />
+
+        {/* Email Field */}
+        <form.Field
+          name="email"
+          validators={{
+            onChange: z.string().email("Please provide a valid email."),
+          }}
+          children={(field) => (
+            <div className="space-y-2">
+              <Label htmlFor={field.name}>Email</Label>
+              <Input
+                id={field.name}
+                name={field.name}
+                type="email"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              />
+              <FieldInfo field={field} />
+            </div>
+          )}
+        />
+
+        {/* Bio Field */}
+        <form.Field
+          name="bio"
+          validators={{
+            onChange: z
+              .string()
+              .max(160, "Bio cannot exceed 160 characters.")
+              .optional(),
+          }}
+          children={(field) => (
+            <div className="space-y-2">
+              <Label htmlFor={field.name}>Bio</Label>
+              <Textarea
+                id={field.name}
+                name={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+                placeholder="Tell us about yourself..."
+              />
+              <FieldInfo field={field} />
+            </div>
+          )}
+        />
+
+        <form.Subscribe
+          selector={(state) => [state.canSubmit, state.isSubmitting]}
+          children={([canSubmit, isSubmitting]) => (
+            <Button type="submit" disabled={!canSubmit || isSubmitting}>
+              {isSubmitting ? "Saving..." : "Save Changes"}
+            </Button>
+          )}
+        />
+      </form>
+    </div>
+  );
+}
+
+// Helper component to display validation messages
+function FieldInfo({ field }: { field: any }) {
+  // Get meta information about the field
+  const { isTouched, errorMap } = field.getMeta();
+  const errorMessage = errorMap.onChange; // Get error from the 'onChange' validator
+
+  return isTouched && errorMessage ? (
+    <p className="text-sm text-destructive">{errorMessage}</p>
+  ) : null;
+}
+```
+
+#### How It Works (Key Differences from `react-hook-form`):
+
+*   **`useForm` Hook:** Initializes the form state. The `onSubmit` function is where you place your API call.
+*   **`<form.Field>` Component:** This is the core component for connecting inputs. It's a render prop component, meaning its `children` prop is a function that receives the `field` instance.
+*   **Manual Wiring:** Unlike `react-hook-form`'s convenient `{...field}` spread, with TanStack Form you explicitly wire up each property:
+    *   `value={field.state.value}`
+    *   `onBlur={field.handleBlur}`
+    *   `onChange={(e) => field.handleChange(e.target.value)}`
+    This gives you more control but is slightly more verbose.
+*   **Validation:** Validation rules are defined directly on the `<form.Field>` component using the `validators` prop. Here, we're using the Zod adapter, so we can pass Zod schemas directly.
+*   **Error Messages:** You get field metadata like errors and touched status using `field.getMeta()`. We created a small helper component `FieldInfo` to display these errors cleanly.
+*   **`<form.Subscribe>`:** This is a performance-optimized way to listen to specific parts of the form state (like `isSubmitting`) without re-rendering the entire form.
+
+---
+
+### Part 2: The Backend (.NET Core API)
+
+As mentioned, the backend doesn't change. It's ready to receive the JSON data from your TanStack Form just as it would from a `react-hook-form`.
+
+Here is the .NET code again for a complete reference.
+
+#### Step 1: The Data Transfer Object (DTO)
+
+`Models/ProfileDto.cs`
+```csharp
+using System.ComponentModel.DataAnnotations;
+
+namespace MyShadcnApi.Models;
+
+// This class perfectly matches the frontend form's structure.
+public class ProfileDto
+{
+    [Required]
+    [MinLength(2, ErrorMessage = "Username must be at least 2 characters.")]
+    public string Username { get; set; }
+
+    [Required]
+    [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+    public string Email { get; set; }
+
+    [MaxLength(160)]
+    public string? Bio { get; set; }
+}
+```
+
+#### Step 2: The API Controller
+
+`Controllers/ProfileController.cs`
+```csharp
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using MyShadcnApi.Models;
+using System.Security.Claims;
+
+namespace MyShadcnApi.Controllers;
+
+[Authorize] // Protected by JWT authentication
+[ApiController]
+[Route("api/[controller]")]
+public class ProfileController : ControllerBase
+{
+    private readonly ILogger<ProfileController> _logger;
+
+    public ProfileController(ILogger<ProfileController> logger)
+    {
+        _logger = logger;
+    }
+
+    [HttpPost]
+    public IActionResult UpdateProfile([FromBody] ProfileDto profile)
+    {
+        // Model validation is handled automatically by [ApiController].
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId == null) return Unauthorized();
+
+        _logger.LogInformation("User '{UserId}' is updating profile with data: {Username}", userId, profile.Username);
+
+        // Your database logic here...
+        // 1. Find user by userId.
+        // 2. Update properties.
+        // 3. Save changes.
+
+        return Ok(new { Message = "Profile updated successfully from TanStack Form!" });
+    }
+}
+```
+
+#### Step 3: Don't Forget CORS and JWT Setup!
+
+Your `Program.cs` file must still be configured for **CORS** and **JWT Authentication** exactly as shown in the previous guide. Without this, your frontend will not be able to communicate with the API, or your `[Authorize]` attribute will fail.
+
+### Summary and Comparison
+
+| Feature                 | `react-hook-form` + `shadcn/ui`                                                               | `TanStack Form` + `shadcn/ui`                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Integration**         | Seamless. `shadcn/ui`'s `<Form>` components are built as wrappers specifically for it.        | Excellent. You use the headless `<form.Field>` component and place `shadcn/ui` inputs inside.             |
+| **Connecting Inputs**   | Very convenient with the `{...field}` spread on the input component.                          | More explicit/manual. You wire `value`, `onBlur`, and `onChange` to the `field` object properties.        |
+| **Validation**          | Relies on external resolver libraries (like `@hookform/resolvers/zod`) for validation.         | Has its own built-in validation API. Also supports adapters for Zod, Yup, etc., for more power.           |
+| **Boilerplate**         | Can feel like slightly more boilerplate with `<FormField>`, `<FormItem>`, `<FormControl>`, etc. | Can feel leaner as you have direct control over the markup inside `<form.Field>`.                         |
+| **Type Safety**         | Excellent, especially when paired with a Zod schema.                                          | A core design principle. It's strongly typed out of the box.                                              |
+| **Ecosystem**           | React-specific, but hugely popular and mature with a massive community.                       | Part of the larger TanStack ecosystem (Query, Table, Router), making it a great fit if you use those. |
+
+Both are fantastic, production-ready choices. If you are already using other TanStack libraries or prefer its more explicit, type-first approach, **TanStack Form is an outstanding option.** If you prefer the vast amount of community resources and the convenience of the `shadcn/ui` wrapper components, `react-hook-form` is a rock-solid choice.
+***
