@@ -229,3 +229,259 @@ info: PeriodicApiCaller.ApiPollingService[0]
 
 This demonstrates that the `CancellationToken` is working correctly to allow for a clean exit.
 ***
+create .Net 8 web api that calls Docebo web hook
+***
+Of course! Creating a secure and robust webhook receiver is a common requirement. This guide will walk you through creating a .NET 8 Web API endpoint specifically designed to receive and validate webhooks from Docebo.
+
+The most critical part of handling webhooks is **security**. Docebo secures its webhooks by sending a signature in the `X-Docebo-Signature` HTTP header. Our API must validate this signature to ensure the request is genuinely from Docebo and that the payload hasn't been tampered with.
+
+Here's a complete, step-by-step guide.
+
+---
+
+### Step 1: Create a New .NET 8 Web API Project
+
+First, open your terminal or command prompt and create a new Web API project.
+
+```bash
+dotnet new webapi -n DoceboWebhookReceiver --framework net8.0
+cd DoceboWebhookReceiver
+```
+
+This creates a minimal API project, which is perfect for this use case.
+
+### Step 2: Configure the Docebo Secret
+
+Your Docebo webhook will be configured with a "Secret Key". Your API needs this same key to validate the signature. **Never hardcode secrets.** We'll use .NET's configuration system.
+
+For local development, use the "user secrets" feature.
+
+1.  Initialize user secrets for your project:
+    ```bash
+    dotnet user-secrets init
+    ```
+
+2.  Add your Docebo webhook secret to the user secrets store. Replace `"your_super_secret_key_from_docebo"` with the actual key.
+    ```bash
+    dotnet user-secrets set "DoceboSettings:WebhookSecret" "your_super_secret_key_from_docebo"
+    ```
+This keeps the secret out of your source code. For production, you would use a service like Azure Key Vault, AWS Secrets Manager, or environment variables.
+
+### Step 3: Create Models for the Webhook Payload
+
+Docebo sends a JSON payload. Let's create C# models to represent this data.
+
+Create a new folder named `Models` and add the following files. We'll use `record` types for their brevity and immutability.
+
+**`DoceboWebhookPayload.cs`** (A generic container for any event)
+```csharp
+// Models/DoceboWebhookPayload.cs
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+// A generic class to capture the common structure of all Docebo webhooks.
+// We use a generic type TPayload to handle different event payloads.
+public record DoceboWebhookPayload<TPayload>(
+    [property: JsonPropertyName("event")] string Event,
+    [property: JsonPropertyName("event_version")] string EventVersion,
+    [property: JsonPropertyName("emitted_at")] DateTime EmittedAt,
+    [property: JsonPropertyName("payload")] TPayload Payload
+);
+```
+
+**`UserCreatedPayload.cs`** (A specific model for the `user_created` event)
+```csharp
+// Models/UserCreatedPayload.cs
+using System.Text.Json.Serialization;
+
+// Represents the payload for the 'user_created' event.
+public record UserCreatedPayload(
+    [property: JsonPropertyName("user_id")] int UserId,
+    [property: JsonPropertyName("username")] string Username,
+    [property: JsonPropertyName("first_name")] string FirstName,
+    [property: JsonPropertyName("last_name")] string LastName,
+    [property: JsonPropertyName("email")] string Email
+);
+```
+You would create similar models for other events you want to handle, like `CourseCompletionPayload`, etc.
+
+### Step 4: Implement the Signature Validation Filter
+
+This is the security core. We'll create an `IEndpointFilter`. This filter will intercept the request before it hits our endpoint logic, calculate the signature, and reject any requests that don't match. This keeps our endpoint logic clean.
+
+Create a new folder named `Security` and add the following file:
+
+**`DoceboSignatureValidationFilter.cs`**
+```csharp
+// Security/DoceboSignatureValidationFilter.cs
+using System.Security.Cryptography;
+using System.Text;
+
+public class DoceboSignatureValidationFilter : IEndpointFilter
+{
+    private readonly ILogger<DoceboSignatureValidationFilter> _logger;
+    private readonly string _secretKey;
+
+    public DoceboSignatureValidationFilter(IConfiguration configuration, ILogger<DoceboSignatureValidationFilter> logger)
+    {
+        _logger = logger;
+        _secretKey = configuration["DoceboSettings:WebhookSecret"] ?? throw new InvalidOperationException("Docebo webhook secret is not configured.");
+    }
+
+    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        var request = context.HttpContext.Request;
+
+        // 1. Get the signature from the header
+        if (!request.Headers.TryGetValue("X-Docebo-Signature", out var signatureHeader))
+        {
+            _logger.LogWarning("Docebo webhook request is missing the X-Docebo-Signature header.");
+            return Results.BadRequest("Missing signature header.");
+        }
+
+        // 2. Read the raw request body
+        // We must enable buffering so the stream can be read multiple times:
+        // once here for validation, and again later for model binding.
+        request.EnableBuffering();
+
+        string requestBody;
+        using (var reader = new StreamReader(request.Body, Encoding.UTF8, leaveOpen: true))
+        {
+            requestBody = await reader.ReadToEndAsync();
+            // Rewind the stream so the endpoint's model binding can read it
+            request.Body.Position = 0;
+        }
+
+        // 3. Compute the expected signature
+        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(_secretKey));
+        var hashBytes = hmac.ComputeHash(Encoding.UTF8.GetBytes(requestBody));
+        var expectedSignature = Convert.ToBase64String(hashBytes);
+
+        // 4. Compare the signatures
+        if (!string.Equals(expectedSignature, signatureHeader))
+        {
+            _logger.LogError("Docebo webhook signature validation failed. Expected: '{Expected}', Got: '{Actual}'", expectedSignature, signatureHeader);
+            return Results.Unauthorized("Invalid signature.");
+        }
+
+        _logger.LogInformation("Docebo webhook signature validated successfully.");
+
+        // If validation succeeds, proceed to the endpoint handler
+        return await next(context);
+    }
+}
+```
+
+### Step 5: Create the API Endpoint in `Program.cs`
+
+Now, let's wire everything together in `Program.cs`.
+
+1.  Register the validation filter as a service.
+2.  Create the `POST` endpoint.
+3.  Apply the filter to the endpoint.
+
+Replace the contents of your `Program.cs` file with this:
+
+```csharp
+using System.Text.Json;
+using DoceboWebhookReceiver.Models;
+using DoceboWebhookReceiver.Security;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Add services to the container.
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+// 1. Register our custom signature validation filter with the DI container
+builder.Services.AddScoped<DoceboSignatureValidationFilter>();
+
+var app = builder.Build();
+
+// Configure the HTTP request pipeline.
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+
+// 2. Define the webhook endpoint
+app.MapPost("/api/webhooks/docebo", async (
+    // We bind to a payload containing a JsonElement first,
+    // so we can inspect the event type before deserializing further.
+    DoceboWebhookPayload<JsonElement> genericPayload,
+    ILogger<Program> logger) =>
+{
+    logger.LogInformation("Received Docebo Webhook for event: {EventName}", genericPayload.Event);
+
+    // 3. Process the event based on its type
+    switch (genericPayload.Event)
+    {
+        case "user_created":
+            var userPayload = genericPayload.Payload.Deserialize<UserCreatedPayload>();
+            if (userPayload is not null)
+            {
+                logger.LogInformation("Processing new user: {Username} ({Email})", userPayload.Username, userPayload.Email);
+                // TODO: Add your business logic here (e.g., add user to another system, send welcome email, etc.)
+            }
+            break;
+
+        // Add other cases for events like "course_completed", "user_deleted", etc.
+        // case "course_completed":
+        //     var coursePayload = genericPayload.Payload.Deserialize<CourseCompletionPayload>();
+        //     // ... process course completion
+        //     break;
+
+        default:
+            logger.LogWarning("Received unhandled Docebo event type: {EventName}", genericPayload.Event);
+            break;
+    }
+
+    // Acknowledge receipt of the webhook immediately.
+    // This tells Docebo we got it and it shouldn't try to resend.
+    return Results.Accepted();
+})
+.WithName("DoceboWebhook")
+.WithDescription("Receives and processes webhooks from Docebo LMS.")
+// 4. Apply the security filter to this specific endpoint
+.AddEndpointFilter<DoceboSignatureValidationFilter>();
+
+
+app.Run();
+```
+
+### Step 6: How to Run and Test
+
+**1. Run the API:**
+   ```bash
+   dotnet run
+   ```
+   Your API is now running locally, likely on a port like `https://localhost:7123`.
+
+**2. Expose Your Local API to the Internet:**
+   Docebo's cloud servers cannot reach `localhost`. You need a tunneling service to expose your local API to a public URL. **ngrok** is a popular and easy-to-use tool for this.
+
+   a. [Download and install ngrok](https://ngrok.com/download).
+
+   b. Run ngrok to forward traffic to your local API's HTTPS port (check your console output for the correct port number).
+
+   ```bash
+   ngrok http https://localhost:7123
+   ```
+
+   c. ngrok will give you a public `https://` URL (e.g., `https://<unique-id>.ngrok.io`). This is the URL you will configure in your Docebo webhook settings.
+
+**3. Configure Docebo:**
+   - In your Docebo instance, go to the Webhooks section.
+   - Create a new webhook.
+   - **URL:** Use the public ngrok URL you just got, followed by your endpoint path (e.g., `https://<unique-id>.ngrok.io/api/webhooks/docebo`).
+   - **Secret Key:** Enter the same secret you configured in your `user-secrets`.
+   - **Events:** Select the events you want to subscribe to (e.g., `user_created`).
+
+**4. Trigger an Event:**
+   - In Docebo, perform an action that triggers the webhook (e.g., create a new user).
+   - Watch the console output of your running .NET API. You should see the logs indicating that the signature was validated and the event was processed.
+   - You can also watch the ngrok console (`http://localhost:4040`) to see the incoming requests in real-time.
+***
