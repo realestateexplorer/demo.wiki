@@ -485,3 +485,241 @@ app.Run();
    - Watch the console output of your running .NET API. You should see the logs indicating that the signature was validated and the event was processed.
    - You can also watch the ngrok console (`http://localhost:4040`) to see the incoming requests in real-time.
 ***
+convert  minimal API project above into controller-based .Net 8 project
+***
+Of course! Converting the Minimal API project to a traditional Controller-based project is a great way to see the differences and understand the structure used in many larger applications.
+
+The core logic (signature validation, payload processing) remains the same, but we will move it into different architectural components:
+*   An **Action Filter Attribute** instead of an `IEndpointFilter` for signature validation.
+*   A **Controller** class with an **Action Method** instead of a `MapPost` lambda.
+
+Here is the step-by-step guide to perform the conversion.
+
+---
+
+### Step 1: Create a New Controller-Based Web API Project
+
+While you can modify the existing project, it's cleaner to start with the correct template.
+
+```bash
+# Create a new project with controllers
+dotnet new webapi -n DoceboWebhookReceiver.Controllers --framework net8.0
+cd DoceboWebhookReceiver.Controllers
+
+# (Optional) Remove the boilerplate WeatherForecast files
+rm Controllers/WeatherForecastController.cs WeatherForecast.cs
+```
+
+### Step 2: Migrate Configuration and Models
+
+These parts are identical to the Minimal API project.
+
+1.  **Configure User Secrets:** Initialize secrets and add your Docebo secret key.
+    ```bash
+    dotnet user-secrets init
+    dotnet user-secrets set "DoceboSettings:WebhookSecret" "your_super_secret_key_from_docebo"
+    ```
+
+2.  **Copy the Models:** Copy the `Models` folder (with `DoceboWebhookPayload.cs` and `UserCreatedPayload.cs`) from the previous project into this new one. The models themselves do not need to change.
+
+### Step 3: Create a Signature Validation Action Filter
+
+In the MVC/Controller world, the equivalent of an `IEndpointFilter` is an **Action Filter**. We'll create one that can be applied as an attribute to our controller or action method.
+
+1.  Create a new folder named `Filters`.
+2.  Inside `Filters`, create a new file named `DoceboSignatureValidationAttribute.cs`.
+
+Replace its content with the following. The logic is very similar to the `IEndpointFilter`, but adapted for the MVC filter pipeline.
+
+```csharp
+// Filters/DoceboSignatureValidationAttribute.cs
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using System.Security.Cryptography;
+using System.Text;
+
+// This attribute implements IAsyncActionFilter to perform validation before the action method executes.
+public class DoceboSignatureValidationAttribute : Attribute, IAsyncActionFilter
+{
+    private readonly ILogger<DoceboSignatureValidationAttribute> _logger;
+    private readonly string _secretKey;
+
+    // We use DI to get the services we need.
+    public DoceboSignatureValidationAttribute(IConfiguration configuration, ILogger<DoceboSignatureValidationAttribute> logger)
+    {
+        _logger = logger;
+        _secretKey = configuration["DoceboSettings:WebhookSecret"] ?? throw new InvalidOperationException("Docebo webhook secret is not configured.");
+    }
+
+    public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+    {
+        var request = context.HttpContext.Request;
+
+        // 1. Get the signature from the header
+        if (!request.Headers.TryGetValue("X-Docebo-Signature", out var signatureHeader))
+        {
+            _logger.LogWarning("Docebo webhook request is missing the X-Docebo-Signature header.");
+            context.Result = new BadRequestObjectResult("Missing signature header.");
+            return;
+        }
+
+        // 2. Read the raw request body
+        // IMPORTANT: Enable buffering so the stream can be read here AND by the model binder later.
+        request.EnableBuffering();
+
+        string requestBody;
+        using (var reader = new StreamReader(request.Body, Encoding.UTF8, leaveOpen: true))
+        {
+            requestBody = await reader.ReadToEndAsync();
+            // Rewind the stream so the controller's model binding can read it.
+            request.Body.Position = 0;
+        }
+
+        // 3. Compute the expected signature
+        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(_secretKey));
+        var hashBytes = hmac.ComputeHash(Encoding.UTF8.GetBytes(requestBody));
+        var expectedSignature = Convert.ToBase64String(hashBytes);
+
+        // 4. Compare signatures
+        if (!string.Equals(expectedSignature, signatureHeader))
+        {
+            _logger.LogError("Docebo webhook signature validation failed.");
+            context.Result = new UnauthorizedObjectResult("Invalid signature.");
+            return;
+        }
+        
+        _logger.LogInformation("Docebo webhook signature validated successfully.");
+
+        // 5. If validation succeeds, proceed to the action method.
+        await next();
+    }
+}
+```
+
+### Step 4: Create the Webhooks Controller
+
+Now, we create the controller that will contain our endpoint logic.
+
+1.  Create a `Controllers` folder if it doesn't exist.
+2.  Inside `Controllers`, create a new file named `WebhooksController.cs`.
+
+Add the following code:
+
+```csharp
+// Controllers/WebhooksController.cs
+using DoceboWebhookReceiver.Filters;
+using DoceboWebhookReceiver.Models;
+using Microsoft.AspNetCore.Mvc;
+using System.Text.Json;
+
+[ApiController]
+[Route("api/[controller]")] // Sets the base route to /api/webhooks
+public class WebhooksController : ControllerBase
+{
+    private readonly ILogger<WebhooksController> _logger;
+
+    public WebhooksController(ILogger<WebhooksController> logger)
+    {
+        _logger = logger;
+    }
+
+    [HttpPost("docebo")] // Route will be POST /api/webhooks/docebo
+    [ServiceFilter(typeof(DoceboSignatureValidationAttribute))] // Apply our validation filter
+    public IActionResult ReceiveDoceboWebhook([FromBody] DoceboWebhookPayload<JsonElement> genericPayload)
+    {
+        _logger.LogInformation("Received Docebo Webhook for event: {EventName}", genericPayload.Event);
+
+        switch (genericPayload.Event)
+        {
+            case "user_created":
+                var userPayload = genericPayload.Payload.Deserialize<UserCreatedPayload>();
+                if (userPayload is not null)
+                {
+                    _logger.LogInformation("Processing new user: {Username} ({Email})", userPayload.Username, userPayload.Email);
+                    // TODO: Add your business logic here
+                }
+                break;
+
+            default:
+                _logger.LogWarning("Received unhandled Docebo event type: {EventName}", genericPayload.Event);
+                break;
+        }
+
+        // Acknowledge receipt with a 202 Accepted status.
+        // In controllers, you return action results like Accepted(), Ok(), BadRequest(), etc.
+        return Accepted();
+    }
+}
+```
+
+**Key Differences from Minimal API:**
+*   `[ApiController]` and `[Route(...)]` attributes define the controller's behavior and routing.
+*   The logic is inside a class method instead of a lambda.
+*   We use `[FromBody]` to tell MVC's model binder to deserialize the request body into our `genericPayload` parameter.
+*   The security filter is applied declaratively using `[ServiceFilter(...)]`. We use `ServiceFilter` because our attribute has dependencies (`IConfiguration`, `ILogger`) that need to be provided by the DI container.
+*   We return `Accepted()` instead of `Results.Accepted()`.
+
+### Step 5: Update `Program.cs` to Use Controllers
+
+Finally, we adjust `Program.cs` to register the necessary services and map the controllers.
+
+Replace the contents of `Program.cs` with this:
+
+```csharp
+// Program.cs
+using DoceboWebhookReceiver.Filters;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Add services to the container.
+
+// 1. Add services required for controller-based APIs.
+builder.Services.AddControllers();
+
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+// 2. Register our custom signature validation filter attribute with the DI container.
+// This is required so [ServiceFilter] can resolve it.
+builder.Services.AddScoped<DoceboSignatureValidationAttribute>();
+
+var app = builder.Build();
+
+// Configure the HTTP request pipeline.
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+
+// This is optional but common for controller-based APIs.
+app.UseAuthorization();
+
+// 3. This single line discovers and maps all controller actions.
+app.MapControllers();
+
+app.Run();
+```
+
+### Step 6: Run and Test
+
+The testing process is **exactly the same** as before.
+
+1.  **Run the API:**
+    ```bash
+    dotnet run
+    ```
+
+2.  **Use `ngrok`** to expose your local port (e.g., `https://localhost:7285`) to the internet.
+    ```bash
+    ngrok http https://localhost:7285
+    ```
+
+3.  **Configure Docebo** to point its webhook to your new `ngrok` URL (e.g., `https://<unique-id>.ngrok.io/api/webhooks/docebo`).
+
+4.  **Trigger an event** in Docebo and check your API's console logs for the successful validation and processing messages.
+
+You have now successfully converted the project from Minimal API to a more structured, controller-based architecture while keeping the same core functionality and security.
+***
