@@ -723,3 +723,306 @@ The testing process is **exactly the same** as before.
 
 You have now successfully converted the project from Minimal API to a more structured, controller-based architecture while keeping the same core functionality and security.
 ***
+write code for react/vite/typescript to pass data between sibling components using context hook
+***
+Of course! Here is a complete, step-by-step guide on how to pass data between sibling components in a React/Vite/TypeScript project using the Context Hook.
+
+We will build a simple application with two sibling components:
+*   `SenderComponent`: An input field that updates the shared data.
+*   `ReceiverComponent`: A display area that shows the shared data in real-time.
+
+### Final Project Structure
+
+Here's the folder structure we'll create:
+
+```
+my-vite-app/
+├── src/
+│   ├── components/
+│   │   ├── SenderComponent.tsx
+│   │   └── ReceiverComponent.tsx
+│   ├── context/
+│   │   └── SharedDataContext.tsx
+│   ├── App.css
+│   ├── App.tsx
+│   ├── main.tsx
+│   └── ... (other default files)
+└── ... (vite.config.ts, package.json, etc.)
+```
+
+---
+
+### Step 1: Create a New Vite Project
+
+First, let's set up a new React project with TypeScript using Vite.
+
+```bash
+# npm
+npm create vite@latest my-context-app -- --template react-ts
+
+# yarn
+# yarn create vite my-context-app --template react-ts
+
+# pnpm
+# pnpm create vite my-context-app --template react-ts
+
+# Navigate into the project directory and install dependencies
+cd my-context-app
+npm install
+```
+
+---
+
+### Step 2: Create the Context
+
+The context is the core of this solution. It will define the "shape" of our shared data and provide a way for components to access and modify it.
+
+Create a new folder `src/context` and a file inside it named `SharedDataContext.tsx`.
+
+**`src/context/SharedDataContext.tsx`**
+
+```typescript
+import React, { createContext, useContext, useState, ReactNode } from 'react';
+
+// 1. Define the shape of the context data
+interface SharedDataContextType {
+  message: string;
+  setMessage: (message: string) => void;
+}
+
+// 2. Create the Context
+// The default value is `undefined` because we will always use this context within a provider.
+// This also helps us catch errors early if we forget to wrap a component in the provider.
+const SharedDataContext = createContext<SharedDataContextType | undefined>(undefined);
+
+// 3. Create a Provider Component
+// This component will wrap our application or parts of it, managing the state
+// and providing it to all children.
+interface SharedDataProviderProps {
+  children: ReactNode; // ReactNode allows any valid React child (elements, strings, etc.)
+}
+
+export const SharedDataProvider: React.FC<SharedDataProviderProps> = ({ children }) => {
+  const [message, setMessage] = useState<string>('Hello from Context!');
+
+  const value = { message, setMessage };
+
+  return (
+    <SharedDataContext.Provider value={value}>
+      {children}
+    </SharedDataContext.Provider>
+  );
+};
+
+// 4. Create a custom hook for easy consumption
+// This is a best practice! It encapsulates the logic of accessing the context,
+// makes the code in consumer components cleaner, and provides error handling.
+export const useSharedData = () => {
+  const context = useContext(SharedDataContext);
+  if (context === undefined) {
+    throw new Error('useSharedData must be used within a SharedDataProvider');
+  }
+  return context;
+};
+```
+
+**Explanation of the file above:**
+1.  **`SharedDataContextType`**: We use a TypeScript interface to define exactly what our context will hold: a `message` string and a `setMessage` function.
+2.  **`createContext`**: This function creates the context object. We give it a default value of `undefined`.
+3.  **`SharedDataProvider`**: This is a regular React component.
+    *   It uses `useState` to manage the shared state (`message`).
+    *   It wraps its `children` with the `SharedDataContext.Provider`.
+    *   The crucial part is the `value` prop on the provider. We pass an object containing both the current state (`message`) and the function to update it (`setMessage`).
+4.  **`useSharedData`**: This custom hook is a convention that simplifies using the context. Instead of importing `useContext` and `SharedDataContext` in every component, we just import and use `useSharedData()`. It also includes a helpful error check.
+
+---
+
+### Step 3: Create the Sibling Components
+
+Now let's create the two components that will communicate with each other.
+
+Create a `src/components` folder.
+
+**`src/components/SenderComponent.tsx`**
+This component will have an input field to change the shared message.
+
+```typescript
+import React from 'react';
+import { useSharedData } from '../context/SharedDataContext';
+
+const SenderComponent: React.FC = () => {
+  // Use our custom hook to get the message and the setter function
+  const { message, setMessage } = useSharedData();
+
+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setMessage(event.target.value);
+  };
+
+  return (
+    <div className="card">
+      <h2>Sender Component</h2>
+      <p>Type here to update the message for all components.</p>
+      <input
+        type="text"
+        value={message}
+        onChange={handleChange}
+        placeholder="Type a message..."
+      />
+    </div>
+  );
+};
+
+export default SenderComponent;
+```
+
+**`src/components/ReceiverComponent.tsx`**
+This component will simply display the shared message.
+
+```typescript
+import React from 'react';
+import { useSharedData } from '../context/SharedDataContext';
+
+const ReceiverComponent: React.FC = () => {
+  // Use our custom hook again to get the current message
+  const { message } = useSharedData();
+
+  return (
+    <div className="card">
+      <h2>Receiver Component</h2>
+      <p>The current shared message is:</p>
+      <p className="message-display">{message}</p>
+    </div>
+  );
+};
+
+export default ReceiverComponent;
+```
+
+---
+
+### Step 4: Use the Provider in the Parent Component
+
+To make the context available to our sibling components, we need to wrap their common parent with our `SharedDataProvider`. In most applications, `App.tsx` is the perfect place for this.
+
+**`src/App.tsx`**
+
+```typescript
+import { SharedDataProvider } from './context/SharedDataContext';
+import SenderComponent from './components/SenderComponent';
+import ReceiverComponent from './components/ReceiverComponent';
+import './App.css'; // Let's add some basic styling
+
+function App() {
+  return (
+    // Wrap the components that need access to the shared data with the provider.
+    // Now, SenderComponent, ReceiverComponent, and any of their children
+    // can access the context via the `useSharedData` hook.
+    <SharedDataProvider>
+      <div className="container">
+        <h1>React Context API Sibling Communication</h1>
+        <div className="siblings-wrapper">
+          <SenderComponent />
+          <ReceiverComponent />
+        </div>
+      </div>
+    </SharedDataProvider>
+  );
+}
+
+export default App;
+```
+
+---
+
+### Step 5: Add Some Basic Styling (Optional)
+
+To make it look better, replace the contents of `src/App.css` with this:
+
+**`src/App.css`**
+
+```css
+#root {
+  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color-scheme: light dark;
+  color: rgba(255, 255, 255, 0.87);
+  background-color: #242424;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.container {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+.siblings-wrapper {
+  display: flex;
+  gap: 2rem;
+  margin-top: 2rem;
+}
+
+.card {
+  background-color: #1a1a1a;
+  padding: 2rem;
+  border-radius: 8px;
+  border: 1px solid #555;
+  flex: 1;
+}
+
+h2 {
+  margin-top: 0;
+  color: #646cff;
+}
+
+input {
+  width: 90%;
+  padding: 0.6em 1.2em;
+  font-size: 1em;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background-color: #333;
+  color: #fff;
+}
+
+.message-display {
+  font-size: 1.2em;
+  font-weight: bold;
+  color: #87f7a8;
+  background-color: #2a3d30;
+  padding: 1rem;
+  border-radius: 4px;
+  min-height: 2.4em;
+  word-wrap: break-word;
+}
+```
+
+---
+
+### Step 6: Run the Application
+
+Now you can start your development server to see the result.
+
+```bash
+npm run dev
+```
+
+You should see two boxes. When you type in the input field in the "Sender Component", the text in the "Receiver Component" will update instantly.
+
+### How It All Works: A Summary
+
+1.  **`SharedDataProvider`** is placed high up in the component tree (in `App.tsx`). It holds the actual state (`message`) using `useState`.
+2.  It wraps the two sibling components, `SenderComponent` and `ReceiverComponent`.
+3.  The `Provider` part of our context makes the `value` (which contains `message` and `setMessage`) available to any component nested inside it.
+4.  **`SenderComponent`** calls our custom hook `useSharedData()` to get the `setMessage` function. When the input changes, it calls this function.
+5.  Calling `setMessage` updates the state inside `SharedDataProvider`.
+6.  Because the state in `SharedDataProvider` has changed, React re-renders it and all of its children that consume the context.
+7.  **`ReceiverComponent`** also calls `useSharedData()` to get the `message` value. When the provider re-renders with a new value, this component also re-renders to display the updated message.
+
+This pattern effectively decouples the siblings. They don't know about each other; they only know about the shared context. This is a much cleaner and more scalable solution than "lifting state up" when the state is needed by many distant components.
+***
