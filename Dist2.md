@@ -1442,3 +1442,395 @@ stages:
 -   **Environments and Approvals**: In the `Deploy` stage, the `environment: 'production'` line allows you to set up manual approval gates. Go to **Pipelines -> Environments**, create a 'production' environment, and add an "Approvals and checks" rule.
 -   **Configuration Transformation**: Your `appsettings.json` might have different values for Development and Production. Use the **File Transform** task or the App Service's **Configuration** blade (Application settings) to manage these settings securely.
 ***
+create react/vite/typescript tanstack react form with 4 select fields
+***
+Of course! Here is a complete guide to creating a form with four `select` fields using React, Vite, TypeScript, and the powerful TanStack React Form library.
+
+We will build a simple user profile form that includes validation using Zod.
+
+### Step 1: Set Up Your Vite Project
+
+First, create a new React + TypeScript project using Vite.
+
+```bash
+# npm
+npm create vite@latest my-tanstack-form -- --template react-ts
+
+# yarn
+yarn create vite my-tanstack-form --template react-ts
+
+# pnpm
+pnpm create vite my-tanstack-form --template react-ts
+```
+
+Navigate into your new project directory:
+```bash
+cd my-tanstack-form
+```
+
+### Step 2: Install Dependencies
+
+Now, install TanStack Form and its Zod adapter for validation. Zod is a fantastic schema validation library that pairs perfectly with TanStack Form.
+
+```bash
+# npm
+npm install @tanstack/react-form @tanstack/zod-form-adapter zod
+
+# yarn
+yarn add @tanstack/react-form @tanstack/zod-form-adapter zod
+
+# pnpm
+pnpm add @tanstack/react-form @tanstack/zod-form-adapter zod
+```
+
+### Step 3: Create the Form Component
+
+Replace the contents of `src/App.tsx` with the following code. This file will contain our entire form logic and structure.
+
+```tsx
+// src/App.tsx
+
+import { useForm } from '@tanstack/react-form';
+import { zodValidator } from '@tanstack/zod-form-adapter';
+import { z } from 'zod';
+
+// Define data for our select options
+const frameworkOptions = [
+  { value: 'react', label: 'React' },
+  { value: 'vue', label: 'Vue' },
+  { value: 'svelte', label: 'Svelte' },
+  { value: 'solid', label: 'SolidJS' },
+];
+
+const experienceOptions = [
+  { value: 'beginner', label: 'Beginner (0-1 years)' },
+  { value: 'intermediate', label: 'Intermediate (1-3 years)' },
+  { value: 'expert', label: 'Expert (3+ years)' },
+];
+
+const countryOptions = [
+  { value: 'usa', label: 'United States' },
+  { value: 'canada', label: 'Canada' },
+  { value: 'uk', label: 'United Kingdom' },
+  { value: 'australia', label: 'Australia' },
+];
+
+const themeOptions = [
+  { value: 'light', label: 'Light Mode' },
+  { value: 'dark', label: 'Dark Mode' },
+  { value: 'system', label: 'System Preference' },
+];
+
+
+export default function App() {
+  const form = useForm({
+    // 1. Set up default values for the form
+    defaultValues: {
+      framework: '',
+      experience: '',
+      country: 'usa', // Let's pre-select a default
+      theme: '',
+    },
+    // 2. Add a submit handler
+    onSubmit: async ({ value }) => {
+      // Do something with form data
+      console.log(value);
+      alert(JSON.stringify(value, null, 2));
+    },
+    // 3. Add a validator
+    validatorAdapter: zodValidator,
+  });
+
+  return (
+    <div>
+      <h1>User Profile</h1>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          form.handleSubmit();
+        }}
+      >
+        {/* Field for Preferred Framework */}
+        <form.Field
+          name="framework"
+          // Zod validation for this specific field
+          validators={{
+            onChange: z.string().min(1, 'Please select a framework.'),
+          }}
+          children={(field) => (
+            <div className="field-container">
+              <label htmlFor={field.name}>Preferred Framework:</label>
+              <select
+                id={field.name}
+                name={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              >
+                <option value="" disabled>
+                  -- Select a Framework --
+                </option>
+                {frameworkOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              {field.state.meta.touchedErrors ? (
+                <em className="error">{field.state.meta.touchedErrors}</em>
+              ) : null}
+            </div>
+          )}
+        />
+
+        {/* Field for Experience Level */}
+        <form.Field
+          name="experience"
+          validators={{
+            onChange: z.string().min(1, 'Please select your experience level.'),
+          }}
+          children={(field) => (
+            <div className="field-container">
+              <label htmlFor={field.name}>Experience Level:</label>
+              <select
+                id={field.name}
+                name={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              >
+                <option value="" disabled>
+                  -- Select Experience --
+                </option>
+                {experienceOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              {field.state.meta.touchedErrors ? (
+                <em className="error">{field.state.meta.touchedErrors}</em>
+              ) : null}
+            </div>
+          )}
+        />
+
+        {/* Field for Country */}
+        <form.Field
+          name="country"
+          validators={{
+            onChange: z.string().min(1, 'Please select your country.'),
+          }}
+          children={(field) => (
+            <div className="field-container">
+              <label htmlFor={field.name}>Country:</label>
+              <select
+                id={field.name}
+                name={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              >
+                {/* No disabled option here since we have a default value */}
+                {countryOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              {field.state.meta.touchedErrors ? (
+                <em className="error">{field.state.meta.touchedErrors}</em>
+              ) : null}
+            </div>
+          )}
+        />
+
+        {/* Field for UI Theme */}
+        <form.Field
+          name="theme"
+          validators={{
+            onChange: z.string().min(1, 'A theme selection is required.'),
+          }}
+          children={(field) => (
+            <div className="field-container">
+              <label htmlFor={field.name}>UI Theme:</label>
+              <select
+                id={field.name}
+                name={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              >
+                <option value="" disabled>
+                  -- Choose a theme --
+                </option>
+                {themeOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              {field.state.meta.touchedErrors ? (
+                <em className="error">{field.state.meta.touchedErrors}</em>
+              ) : null}
+            </div>
+          )}
+        />
+
+        {/* Form-level subscription to control button state */}
+        <form.Subscribe
+          selector={(state) => [state.canSubmit, state.isSubmitting]}
+          children={([canSubmit, isSubmitting]) => (
+            <div className="buttons">
+              <button type="submit" disabled={!canSubmit}>
+                {isSubmitting ? '...' : 'Submit'}
+              </button>
+              <button type="button" onClick={() => form.reset()}>
+                Reset
+              </button>
+            </div>
+          )}
+        />
+      </form>
+    </div>
+  );
+}
+```
+
+### Step 4: Add Some Basic Styling
+
+To make the form look presentable and to see the error messages clearly, replace the content of `src/index.css` with this CSS.
+
+```css
+/* src/index.css */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica,
+    Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+  background-color: #f4f4f9;
+  color: #333;
+  display: flex;
+  justify-content: center;
+  padding-top: 50px;
+}
+
+#root {
+  width: 100%;
+  max-width: 500px;
+  background-color: #fff;
+  padding: 2rem;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+h1 {
+  text-align: center;
+  color: #2c3e50;
+  margin-bottom: 1.5rem;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.field-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+label {
+  font-weight: 600;
+  color: #555;
+}
+
+select {
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 1rem;
+  background-color: #fff;
+  transition: border-color 0.2s;
+}
+
+select:focus {
+  outline: none;
+  border-color: #007bff;
+  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+}
+
+.error {
+  color: #e74c3c;
+  font-size: 0.875rem;
+  font-style: italic;
+}
+
+.buttons {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+button {
+  padding: 10px 15px;
+  border: none;
+  border-radius: 4px;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+button[type='submit'] {
+  background-color: #007bff;
+  color: white;
+}
+
+button[type='submit']:disabled {
+  background-color: #a0cffa;
+  cursor: not-allowed;
+}
+
+button[type='button'] {
+  background-color: #6c757d;
+  color: white;
+}
+```
+
+### Step 5: Run the Application
+
+Now you can start your development server and see the form in action.
+
+```bash
+npm run dev
+```
+
+Open your browser to `http://localhost:5173` (or whatever URL your terminal shows).
+
+---
+
+### Code Breakdown & Explanation
+
+1.  **`useForm` Hook**:
+    *   `defaultValues`: This object defines the initial state of your form fields. TypeScript will infer the form's data shape from this. We set `country` to `'usa'` to show how a field can have a pre-selected value.
+    *   `onSubmit`: This function runs only when the form is valid and submitted. It receives an object with the final `value` of the form.
+    *   `validatorAdapter`: This tells TanStack Form how to process our validation rules. We use `zodValidator` to integrate Zod.
+
+2.  **`form.Field` Component**:
+    *   This is the core component for creating a field. It connects a piece of UI to the form's state.
+    *   `name`: This prop is a type-safe string that must match a key in your `defaultValues`.
+    *   `validators`: Here, we define our Zod schema for the field. We use `onChange` to validate the field as the user interacts with it. `z.string().min(1, '...')` ensures the user selects an option.
+    *   `children`: This is a render prop. It gives you a `field` object with all the necessary props and state for you to build your UI.
+
+3.  **The `field` Object (inside the render prop)**:
+    *   `field.name`: The name of the field.
+    *   `field.state.value`: The current value of the field. We bind this to the `<select>`'s `value` prop.
+    *   `field.handleBlur`: An event handler to attach to the `onBlur` event. This is important for tracking if a field has been "touched".
+    *   `field.handleChange`: A function to update the field's value. We call it in the `<select>`'s `onChange` handler.
+    *   `field.state.meta.touchedErrors`: An array containing error messages for the field, but only *after* it has been touched (blurred). This prevents showing errors before the user has had a chance to interact with the field.
+
+4.  **`form.Subscribe` Component**:
+    *   This component is a performant way to react to changes in the form's state without re-rendering the entire form.
+    *   We use it to watch `canSubmit` (a boolean that is true only when the form is valid) and `isSubmitting` to disable the submit button appropriately. This provides excellent user feedback.
+***
