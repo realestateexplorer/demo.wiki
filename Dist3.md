@@ -649,3 +649,262 @@ npm run dev
 3.  **TypeScript:** Interfaces ensure that the data we get back from the API is typed correctly, reducing runtime errors.
 4.  **Axios:** Handles the HTTP request and fits cleanly into the async/await pattern.
 ***
+use React.memo to optimize the application performance
+***
+To demonstrate `React.memo`, we need to introduce **State** to the Parent component (`App.tsx`).
+
+**Why?** In React, when a Parent component re-renders (e.g., a counter updates), **all** its children re-render by default. By using `React.memo`, we tell React: *"If the props passed to this child haven't changed, do not re-render it, even if the parent did."*
+
+Here is the updated code.
+
+### 1. Update `src/components/FastComponent.tsx`
+We will wrap this component in `React.memo`. We also add a `console.log` and a visible timestamp so you can prove it is **not** re-rendering when the parent updates.
+
+```tsx
+import React from 'react';
+
+const FastComponent = () => {
+  // This log will appear only ONCE, even if you click the counter in the parent
+  console.log("⚡ FastComponent Rendered");
+
+  const renderTime = new Date().toLocaleTimeString();
+
+  return (
+    <div style={styles.card}>
+      <div style={styles.header}>
+        <h2>Fast Component</h2>
+        <span style={styles.badge}>Memoized</span>
+      </div>
+      
+      <p><small>Status: ✅ Rendered Immediately</small></p>
+      
+      <div style={styles.content}>
+        <h3>Static Content</h3>
+        <p>
+          I am wrapped in <code>React.memo()</code>. 
+          I will not re-render when you click the "Force Re-render" button in the parent.
+        </p>
+        <p><strong>Last Render: {renderTime}</strong></p>
+      </div>
+    </div>
+  );
+};
+
+const styles: { [key: string]: React.CSSProperties } = {
+  card: {
+    padding: '20px',
+    border: '2px solid #2ed573',
+    borderRadius: '10px',
+    backgroundColor: '#2f3542',
+    color: 'white',
+    flex: 1,
+    minWidth: '300px'
+  },
+  header: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center'
+  },
+  badge: {
+    backgroundColor: '#2ed573',
+    color: '#000',
+    padding: '2px 8px',
+    borderRadius: '4px',
+    fontSize: '0.8rem',
+    fontWeight: 'bold'
+  },
+  content: {
+    marginTop: '15px'
+  }
+};
+
+// Optimization: This component is now memoized
+export default React.memo(FastComponent);
+```
+
+### 2. Update `src/components/SlowComponent.tsx`
+We will also wrap this in `React.memo`. However, remember that this component has its *own* internal state (`loading`, `data`). Internal state changes **will** still trigger a re-render of this component, regardless of `React.memo`. `React.memo` only protects against *Parent* updates.
+
+```tsx
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+
+interface Post {
+  id: number;
+  title: string;
+  body: string;
+}
+
+const SlowComponent = () => {
+  console.log("🐢 SlowComponent Rendered"); // Proof of render
+
+  const [data, setData] = useState<Post | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      try {
+        await new Promise(resolve => setTimeout(resolve, 3000)); // 3s delay
+        const response = await axios.get('https://jsonplaceholder.typicode.com/posts/1');
+        setData(response.data);
+      } catch (error) {
+        console.error("Error fetching data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  return (
+    <div style={styles.card}>
+      <div style={styles.header}>
+        <h2>Slow Component</h2>
+        <span style={styles.badge}>Memoized + Async</span>
+      </div>
+
+      <p><small>Status: {loading ? "⏳ Fetching API..." : "✅ Data Loaded"}</small></p>
+      
+      {loading ? (
+        <div className="skeleton-loader">Loading content...</div>
+      ) : (
+        <div>
+          <h3>{data?.title}</h3>
+          <p>{data?.body}</p>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const styles: { [key: string]: React.CSSProperties } = {
+  card: {
+    padding: '20px',
+    border: '2px solid #ff4757',
+    borderRadius: '10px',
+    backgroundColor: '#2f3542',
+    color: 'white',
+    flex: 1,
+    minWidth: '300px'
+  },
+  header: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center'
+  },
+  badge: {
+    backgroundColor: '#ff4757',
+    color: '#fff',
+    padding: '2px 8px',
+    borderRadius: '4px',
+    fontSize: '0.8rem',
+    fontWeight: 'bold'
+  }
+};
+
+export default React.memo(SlowComponent);
+```
+
+### 3. Update `src/App.tsx`
+We need to add a "Counter" here. Every time you click the counter button, `App` re-renders.
+
+**Without `React.memo`:** Both Fast and Slow components would re-render (flashing on screen/logging to console).
+**With `React.memo`:** Only the `App` renders. The children stay frozen because their props didn't change.
+
+```tsx
+import { useState } from 'react';
+import FastComponent from './components/FastComponent';
+import SlowComponent from './components/SlowComponent';
+
+function App() {
+  const [count, setCount] = useState(0);
+
+  console.log("🏠 App Parent Rendered");
+
+  return (
+    <div style={styles.container}>
+      <header style={styles.header}>
+        <h1>React.memo Optimization</h1>
+        
+        <div style={styles.controls}>
+          <p>Interact with the Parent State below.</p>
+          
+          <button onClick={() => setCount((c) => c + 1)} style={styles.button}>
+            Force Parent Re-render (Count: {count})
+          </button>
+          
+          <p style={styles.instruction}>
+            Open your browser console (F12). Click the button above. 
+            <br/>You will see "App Rendered", but <strong>NOT</strong> the children.
+          </p>
+        </div>
+      </header>
+
+      <div style={styles.grid}>
+        {/* These components do not receive props that change, so Memo skips render */}
+        <FastComponent />
+        <SlowComponent />
+      </div>
+    </div>
+  );
+}
+
+const styles: { [key: string]: React.CSSProperties } = {
+  container: {
+    maxWidth: '1000px',
+    margin: '0 auto',
+    padding: '40px 20px',
+    fontFamily: 'Arial, sans-serif'
+  },
+  header: {
+    textAlign: 'center',
+    marginBottom: '40px'
+  },
+  controls: {
+    backgroundColor: '#333',
+    padding: '20px',
+    borderRadius: '8px',
+    marginTop: '20px'
+  },
+  button: {
+    padding: '12px 24px',
+    fontSize: '1.2rem',
+    cursor: 'pointer',
+    backgroundColor: '#535bf2',
+    border: 'none',
+    color: white',
+    borderRadius: '5px',
+    marginBottom: '10px'
+  },
+  instruction: {
+    color: '#aaa',
+    fontSize: '0.9rem'
+  },
+  grid: {
+    display: 'flex',
+    gap: '20px',
+    flexWrap: 'wrap'
+  }
+};
+
+export default App;
+```
+
+### How to verify the Optimization
+
+1.  Run the app: `npm run dev`
+2.  Open Chrome DevTools / Console (**F12**).
+3.  Refresh the page. You will see:
+    *   `🏠 App Parent Rendered`
+    *   `⚡ FastComponent Rendered`
+    *   `🐢 SlowComponent Rendered`
+4.  Now, click the **"Force Parent Re-render"** button multiple times.
+5.  **Observation:**
+    *   You will see `🏠 App Parent Rendered` repeatedly in the console.
+    *   You will **NOT** see `⚡ FastComponent Rendered`.
+    *   Look at the "Last Render" time in the Fast Component UI; it will not change.
+
+This confirms that `React.memo` successfully prevented the heavy/complex components from re-rendering unnecessarily just because their parent updated.
+***
