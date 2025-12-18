@@ -416,3 +416,236 @@ app.Run();
 *   **Command not found:** If `dotnet ef` fails, restart your terminal after installing the global tool.
 *   **Build Errors:** Ensure your project builds successfully (`dotnet build`) before running migration commands, or the tools cannot read your code.
 ***
+create React/Vite/Typescript/axios app that consists of two parts - one that renders fast and the other that renders slow because of delay caused by API call
+***
+This guide will walk you through creating a React application using Vite and TypeScript that demonstrates the difference between a fast-rendering UI and a slow-rendering UI caused by an asynchronous API call.
+
+### 1. Project Setup
+
+Open your terminal and run the following commands:
+
+```bash
+# Create the project
+npm create vite@latest slow-fast-app -- --template react-ts
+
+# Navigate into the project
+cd slow-fast-app
+
+# Install dependencies
+npm install
+npm install axios
+```
+
+### 2. The Slow Component
+This component will use Axios to fetch data. We will use a public API and add a manual artificial delay to simulate a slow server response.
+
+Create `src/components/SlowComponent.tsx`:
+
+```tsx
+import { useState, useEffect } from 'react';
+import axios from 'axios';
+
+interface Post {
+  id: number;
+  title: string;
+  body: string;
+}
+
+const SlowComponent = () => {
+  const [data, setData] = useState<Post | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      try {
+        // Artificial delay of 3 seconds
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        
+        const response = await axios.get('https://jsonplaceholder.typicode.com/posts/1');
+        setData(response.data);
+      } catch (error) {
+        console.error("Error fetching data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  return (
+    <div style={styles.card}>
+      <h2>Slow Component</h2>
+      <p><small>Status: {loading ? "⏳ Fetching API (3s delay)..." : "✅ Data Loaded"}</small></p>
+      
+      {loading ? (
+        <div className="skeleton-loader">Loading content...</div>
+      ) : (
+        <div>
+          <h3>{data?.title}</h3>
+          <p>{data?.body}</p>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const styles = {
+  card: {
+    padding: '20px',
+    border: '2px solid #ff4757',
+    borderRadius: '10px',
+    backgroundColor: '#2f3542',
+    color: 'white',
+    flex: 1
+  }
+};
+
+export default SlowComponent;
+```
+
+### 3. The Fast Component
+This component renders immediately because it relies on static data or local state.
+
+Create `src/components/FastComponent.tsx`:
+
+```tsx
+const FastComponent = () => {
+  return (
+    <div style={styles.card}>
+      <h2>Fast Component</h2>
+      <p><small>Status: ✅ Rendered Immediately</small></p>
+      <div>
+        <h3>Instant UI</h3>
+        <p>
+          This component does not wait for any external data. 
+          It renders as soon as the JavaScript bundle is loaded.
+        </p>
+        <ul>
+          <li>No Network Latency</li>
+          <li>Static Content</li>
+          <li>Zero Loading State</li>
+        </ul>
+      </div>
+    </div>
+  );
+};
+
+const styles = {
+  card: {
+    padding: '20px',
+    border: '2px solid #2ed573',
+    borderRadius: '10px',
+    backgroundColor: '#2f3542',
+    color: 'white',
+    flex: 1
+  }
+};
+
+export default FastComponent;
+```
+
+### 4. The Main App Container
+Now, let's put them together in `src/App.tsx`.
+
+```tsx
+import FastComponent from './components/FastComponent';
+import SlowComponent from './components/SlowComponent';
+
+function App() {
+  return (
+    <div style={styles.container}>
+      <header style={styles.header}>
+        <h1>React Performance Demo</h1>
+        <p>Comparing Instant Rendering vs. API-Dependent Rendering</p>
+        <button onClick={() => window.location.reload()}>Reload Page</button>
+      </header>
+
+      <div style={styles.grid}>
+        <FastComponent />
+        <SlowComponent />
+      </div>
+    </div>
+  );
+}
+
+const styles: { [key: string]: React.CSSProperties } = {
+  container: {
+    maxWidth: '1000px',
+    margin: '0 auto',
+    padding: '40px 20px',
+    fontFamily: 'Arial, sans-serif'
+  },
+  header: {
+    textAlign: 'center',
+    marginBottom: '40px'
+  },
+  grid: {
+    display: 'flex',
+    gap: '20px',
+    flexWrap: 'wrap'
+  }
+};
+
+export default App;
+```
+
+### 5. Adding some basic CSS
+Replace the content of `src/index.css` with this to make it look clean:
+
+```css
+:root {
+  background-color: #1e1e1e;
+  color: white;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  place-items: center;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+.skeleton-loader {
+  background: linear-gradient(90deg, #3a3a3a 25%, #4a4a4a 50%, #3a3a3a 75%);
+  background-size: 200% 100%;
+  animation: loading 1.5s infinite;
+  height: 100px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #888;
+}
+
+@keyframes loading {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+button {
+  padding: 10px 20px;
+  cursor: pointer;
+  background-color: #535bf2;
+  border: none;
+  color: white;
+  border-radius: 5px;
+  margin-top: 10px;
+}
+```
+
+### 6. Run the App
+Start the development server:
+
+```bash
+npm run dev
+```
+
+### What is happening here?
+1.  **FastComponent:** When the page loads, this appears instantly. It demonstrates how "Static" or "Client-side only" parts of your app provide immediate feedback to the user.
+2.  **SlowComponent:** Uses `useEffect` and `Axios`. We've added a 3-second `setTimeout` to simulate a slow backend or a heavy database query. It displays a "Skeleton" loading state while waiting.
+3.  **TypeScript:** Interfaces ensure that the data we get back from the API is typed correctly, reducing runtime errors.
+4.  **Axios:** Handles the HTTP request and fits cleanly into the async/await pattern.
+***
