@@ -386,3 +386,109 @@ While `CanActivate` (Auth Guard) is the most common, Angular provides others:
 *   **`CanDeactivate`**: Checks if you can *leave* a page (e.g., "You have unsaved changes. Are you sure you want to leave?").
 *   **`CanMatch`**: Decides if a route definition should even be loaded (often used for Lazy Loading).
 ***
+How many ways we can communicate in Angular component
+***
+There are **4 primary ways** to communicate between components in Angular, depending on the relationship between the components (Parent-Child, Sibling, or Unrelated).
+
+Here is the breakdown of the methods:
+
+---
+
+### 1. Parent to Child (Downstream)
+This is the most common scenario where a parent controls the data displayed by the child.
+
+#### A. Using `@Input()` (Standard)
+Pass data like an HTML attribute.
+*   **Parent HTML:** `<app-child [userName]="'John'"></app-child>`
+*   **Child TS:**
+    ```typescript
+    @Input() userName: string = '';
+    // Or modern Signal input:
+    // userName = input<string>('');
+    ```
+
+#### B. Using `@ViewChild` (Direct Access)
+The parent gets a reference to the child component class and can call its methods directly.
+*   **Child TS:** Has a method `showMessage()`.
+*   **Parent TS:**
+    ```typescript
+    @ViewChild(ChildComponent) child!: ChildComponent;
+
+    triggerChild() {
+      this.child.showMessage();
+    }
+    ```
+
+---
+
+### 2. Child to Parent (Upstream)
+The child needs to notify the parent about an action (like a button click).
+
+#### A. Using `@Output()` and `EventEmitter`
+*   **Child TS:**
+    ```typescript
+    @Output() dataSent = new EventEmitter<string>();
+
+    send() {
+      this.dataSent.emit('Hello Parent');
+    }
+    ```
+*   **Parent HTML:** `<app-child (dataSent)="receiveData($event)"></app-child>`
+
+#### B. Using `model()` (Modern Two-Way Binding - Angular 17+)
+This allows data to sync automatically both ways.
+*   **Child:** `count = model(0);`
+*   **Parent:** `<app-child [(count)]="parentCount" />`
+
+---
+
+### 3. Unrelated or Sibling Components (State Management)
+When components are not directly connected (e.g., a Sidebar and a Header), you cannot use Input/Output. You must use a **Shared Service**.
+
+#### A. RxJS `BehaviorSubject` (The Classic Way)
+This is the industry standard for reactive communication.
+1.  **Service:** Holds the state in a `BehaviorSubject`.
+2.  **Component A:** Calls `.next(data)` to update the value.
+3.  **Component B:** Subscribes to `.asObservable()` to listen for changes.
+
+```typescript
+// Service
+private messageSource = new BehaviorSubject<string>('default message');
+currentMessage = this.messageSource.asObservable();
+
+changeMessage(message: string) {
+  this.messageSource.next(message);
+}
+```
+
+#### B. Angular Signals (The Modern Way - Angular 16+)
+A simpler alternative to RxJS for synchronous state.
+1.  **Service:** `count = signal(0);`
+2.  **Component A:** `service.count.set(5);`
+3.  **Component B:** Effect triggers automatically or template updates: `{{ service.count() }}`
+
+---
+
+### 4. Via Routing (URL)
+Used when navigating from one page (Component) to another.
+
+#### A. Route Parameters
+*   **URL:** `user/42`
+*   **Receiver:** Reads `ActivatedRoute.snapshot.paramMap.get('id')`.
+
+#### B. Query Parameters
+*   **URL:** `products?sort=asc`
+*   **Receiver:** Reads `ActivatedRoute.queryParams`.
+
+---
+
+### Summary Table
+
+| Method | Best Used For |
+| :--- | :--- |
+| **@Input()** | Parent passing data to Child. |
+| **@Output()** | Child notifying Parent of events. |
+| **Service (RxJS/Signals)** | Siblings, Unrelated components, or Global State. |
+| **@ViewChild** | Parent calling specific methods inside Child. |
+| **Route Params** | Passing IDs/Data during page navigation. |
+***
