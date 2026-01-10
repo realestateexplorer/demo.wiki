@@ -2616,3 +2616,84 @@ var subordinates = await context.Employees
 2.  **For deep trees:** Use the `ManagerId` self-reference but write a **Recursive CTE** (Raw SQL) to fetch the tree in one database round-trip.
 3.  **For massive organizations:** Use the `HierarchyId` package for optimized path-based searching.
 ***
+For a modern stack using **React, Vite, TypeScript, and Shadcn/UI**, the clear winner is **Zustand**.
+
+While Redux used to be the industry standard, **Zustand** has taken over as the favorite for modern development because it aligns with the philosophy of Vite and Shadcn: **minimalism, speed, and type safety.**
+
+---
+
+### Why Zustand is the best choice for your stack:
+
+1.  **Zero Boilerplate:** Unlike Redux, you don't need Actions, Reducers, or Thunks. You just create a "hook" and use it.
+2.  **Excellent TypeScript Support:** Since it’s written in TypeScript, defining your state types is incredibly straightforward.
+3.  **No "Provider" Needed:** You don't have to wrap your entire app in a `<Provider>` at the root (like you do with Context or Redux). This keeps your `main.tsx` or `App.tsx` clean.
+4.  **Performance:** Components only re-render when the specific piece of state they are "selecting" changes.
+5.  **Alignment with Shadcn/UI:** Shadcn is all about clean, accessible, and simple code. Zustand follows that same "less is more" approach.
+
+---
+
+### Quick Setup Example (TypeScript)
+
+Here is how you would use it with your stack:
+
+#### 1. Install
+```bash
+npm install zustand
+```
+
+#### 2. Create the Store (`src/store/useUserStore.ts`)
+```typescript
+import { create } from 'zustand';
+
+interface UserState {
+  username: string;
+  isLoggedIn: boolean;
+  updateUsername: (name: string) => void;
+  logout: () => void;
+}
+
+export const useUserStore = create<UserState>((set) => ({
+  username: 'Guest',
+  isLoggedIn: false,
+  updateUsername: (name) => set({ username: name, isLoggedIn: true }),
+  logout: () => set({ username: '', isLoggedIn: false }),
+}));
+```
+
+#### 3. Use it in a Shadcn/UI Component
+```tsx
+import { useUserStore } from "@/store/useUserStore";
+import { Button } from "@/components/ui/button"; // Shadcn component
+
+export function ProfileHeader() {
+  const { username, logout } = useUserStore();
+
+  return (
+    <div className="flex items-center gap-4 p-4 border-b">
+      <span>Welcome, {username}</span>
+      <Button variant="destructive" onClick={logout}>
+        Log Out
+      </Button>
+    </div>
+  );
+}
+```
+
+---
+
+### One important distinction: Server State vs. Client State
+
+In a modern React stack, you should split your state into two categories:
+
+1.  **UI State (Zustand):** Things like "Is the sidebar open?", "Which tab is active?", or "User theme settings."
+2.  **Server State (TanStack Query):** Things like "Data from an API," "Loading spinners," and "Caching."
+
+**Pro Tip:** If your "Global State" is mostly just data you fetched from a database (like a list of users or products), don't use Zustand. Use **[TanStack Query (React Query)](https://tanstack.com/query/latest)**. It is the best way to handle API data in a Vite/TS stack. Use Zustand only for data that exists purely in the browser.
+
+---
+
+### Summary Recommendation
+*   **Best for general global state:** **Zustand**
+*   **Best for API/Data fetching:** **TanStack Query**
+*   **Avoid:** **Redux** (unless you are joining a legacy project) and **Context API** (unless you are building a reusable library or the state is extremely simple, like a Theme).
+***
