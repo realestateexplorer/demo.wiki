@@ -2697,3 +2697,131 @@ In a modern React stack, you should split your state into two categories:
 *   **Best for API/Data fetching:** **TanStack Query**
 *   **Avoid:** **Redux** (unless you are joining a legacy project) and **Context API** (unless you are building a reusable library or the state is extremely simple, like a Theme).
 ***
+This guide covers setting up **Zustand** in a **Vite + TypeScript** environment.
+
+### 1. Installation
+In your project terminal, run:
+```bash
+npm install zustand
+# or
+yarn add zustand
+```
+
+---
+
+### 2. Create the Store
+In a TypeScript project, it's best practice to create a `src/store` folder. Let's create a store to manage a **User Profile**.
+
+**File:** `src/store/useUserStore.ts`
+```typescript
+import { create } from 'zustand';
+
+// 1. Define the shape of your state
+interface UserState {
+  firstName: string;
+  lastName: string;
+  age: number;
+  // 2. Define your actions (functions to "put" data)
+  updateFirstName: (name: string) => void;
+  updateLastName: (name: string) => void;
+  increaseAge: () => void;
+  resetUser: () => void;
+}
+
+// 3. Create the store
+export const useUserStore = create<UserState>((set) => ({
+  // Initial state
+  firstName: "John",
+  lastName: "Doe",
+  age: 25,
+
+  // Actions to update state
+  updateFirstName: (name) => set({ firstName: name }),
+  
+  updateLastName: (name) => set({ lastName: name }),
+
+  increaseAge: () => set((state) => ({ age: state.age + 1 })),
+
+  resetUser: () => set({ firstName: "", lastName: "", age: 0 }),
+}));
+```
+
+---
+
+### 3. How to "Get" Data
+To read data from the store, you use the hook we just created. Use **selectors** (the `(state) => state.value` syntax) to ensure your component only re-renders when that specific piece of data changes.
+
+**File:** `src/components/UserProfile.tsx`
+```tsx
+import { useUserStore } from "../store/useUserStore";
+
+export function UserProfile() {
+  // Getting specific pieces of data (Get)
+  const firstName = useUserStore((state) => state.firstName);
+  const age = useUserStore((state) => state.age);
+
+  return (
+    <div className="p-4 bg-slate-100 rounded-lg">
+      <h1 className="text-xl font-bold">User: {firstName}</h1>
+      <p>Age: {age}</p>
+    </div>
+  );
+}
+```
+
+---
+
+### 4. How to "Put" (Update) Data
+To update state, you call the action functions defined in your store.
+
+**File:** `src/components/UserControls.tsx`
+```tsx
+import { useUserStore } from "../store/useUserStore";
+import { Button } from "@/components/ui/button"; // Assuming Shadcn
+
+export function UserControls() {
+  // Grab the actions from the store
+  const updateFirstName = useUserStore((state) => state.updateFirstName);
+  const increaseAge = useUserStore((state) => state.increaseAge);
+
+  return (
+    <div className="flex gap-4 p-4">
+      <Button onClick={() => updateFirstName("Alice")}>
+        Change Name to Alice
+      </Button>
+      
+      <Button onClick={increaseAge}>
+        Birthday! (Age + 1)
+      </Button>
+    </div>
+  );
+}
+```
+
+---
+
+### 5. Advanced: Getting Data Outside of a Component
+One of the best things about Zustand is that you can get or update data **outside of React components** (e.g., inside an API utility or a helper function).
+
+```typescript
+import { useUserStore } from "./store/useUserStore";
+
+// To get data without a hook:
+const currentAge = useUserStore.getState().age;
+
+// To update data without a hook:
+useUserStore.getState().updateFirstName("Bob");
+
+// To listen to changes:
+const unsub = useUserStore.subscribe((state) => 
+  console.log("State changed:", state)
+);
+```
+
+---
+
+### Why this is better than Context API:
+1.  **No Provider Hell:** You don't need to wrap your `App.tsx` in a `<UserStoreProvider>`. Just import the hook and use it.
+2.  **Performance:** If you only "Get" `firstName`, your component **will not** re-render when `age` changes. With Context, the whole component tree usually re-renders unless you do complex optimizations.
+3.  **Cleanliness:** Your logic is separated from your UI components in a clean, typed file.
+***
