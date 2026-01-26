@@ -3107,3 +3107,134 @@ var highValueCustomers = context.Customers
 ### Performance Tip
 If you are filtering the main list based on an included property (e.g., `Where(o => o.Customer.Name == "John")`), EF Core is smart enough to handle the Join. However, if you find yourself writing very complex filters inside `.Include()`, consider if a **Projected Query** (using `.Select()`) might be more efficient, as it allows you to pull only the specific columns you need.
 ***
+explain hierarchical management structure for a company (president to employee pyramid) - how to store in employee table of SQL Server and how to get data for a particular manager id using entity framework core
+***
+A hierarchical management structure (often called an **Adjacency List Model**) is a system where every employee (except the CEO/President) points to a single manager above them.
+
+Here is how to design the database, configure Entity Framework Core, and query the hierarchy.
+
+---
+
+### 1. The Database Design (SQL Server)
+
+In SQL Server, you represent a hierarchy using a **Self-Referencing Relationship**. This means a column in the table (e.g., `ManagerId`) points back to the Primary Key of the same table (`EmployeeId`).
+
+#### SQL Schema
+```sql
+CREATE TABLE Employees (
+    EmployeeId INT PRIMARY KEY IDENTITY(1,1),
+    FirstName NVARCHAR(50) NOT NULL,
+    LastName NVARCHAR(50) NOT NULL,
+    JobTitle NVARCHAR(100),
+    -- This is the "Self-Referencing" Foreign Key
+    ManagerId INT NULL, 
+
+    CONSTRAINT FK_Employee_Manager FOREIGN KEY (ManagerId) 
+    REFERENCES Employees(EmployeeId)
+);
+```
+
+**How it looks in practice:**
+| EmployeeId | Name | JobTitle | ManagerId |
+| :--- | :--- | :--- | :--- |
+| 1 | Alice | President | NULL |
+| 2 | Bob | VP Operations | 1 |
+| 3 | Charlie | VP Sales | 1 |
+| 4 | David | Manager | 2 |
+| 5 | Eve | Associate | 4 |
+
+---
+
+### 2. The Entity Framework Core Model
+
+In C#, you define the employee class with two navigation properties: one for the boss (the Parent) and a collection for the subordinates (the Children).
+
+```csharp
+public class Employee
+{
+    public int EmployeeId { get; set; }
+    public string FullName { get; set; }
+    public string JobTitle { get; set; }
+
+    // Foreign Key
+    public int? ManagerId { get; set; }
+
+    // Navigation Properties
+    public virtual Employee Manager { get; set; }
+    public virtual ICollection<Employee> Subordinates { get; set; }
+}
+```
+
+#### Fluent API Configuration
+Inside your `DbContext`, you must tell EF Core how this relationship works:
+
+```csharp
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    modelBuilder.Entity<Employee>()
+        .HasOne(e => e.Manager)
+        .WithMany(e => e.Subordinates)
+        .HasForeignKey(e => e.ManagerId)
+        .OnDelete(DeleteBehavior.Restrict); // Prevent cascading deletes
+}
+```
+
+---
+
+### 3. Querying the Data
+
+There are two main ways to get data for a particular manager.
+
+#### Scenario A: Get Immediate Direct Reports
+This is a simple query that only goes one level deep.
+
+```csharp
+int targetManagerId = 1;
+
+var directReports = await _context.Employees
+    .Where(e => e.ManagerId == targetManagerId)
+    .ToListAsync();
+```
+
+#### Scenario B: Get the Entire Hierarchy (Recursion)
+EF Core (and LINQ) does not natively support "Recursive CTEs" (Common Table Expressions) yet. You have two options:
+
+**Option 1: Include levels manually (If depth is known and small)**
+```csharp
+var hierarchy = await _context.Employees
+    .Include(e => e.Subordinates) // Level 1
+        .ThenInclude(s => s.Subordinates) // Level 2
+    .FirstOrDefaultAsync(e => e.EmployeeId == targetManagerId);
+```
+
+**Option 2: Raw SQL with Recursive CTE (Best for performance)**
+For a large company where you need to get everyone under a specific manager regardless of depth (Manager -> Supervisor -> Lead -> Staff), use a Recursive CTE:
+
+```csharp
+var managerId = 1;
+
+var entireTeam = await _context.Employees
+    .FromSqlInterpolated($@"
+        WITH EmployeeHierarchy AS (
+            -- Anchor member: start with the specific manager
+            SELECT * FROM Employees WHERE EmployeeId = {managerId}
+            
+            UNION ALL
+            
+            -- Recursive member: join the table with the CTE
+            SELECT e.* FROM Employees e
+            INNER JOIN EmployeeHierarchy eh ON e.ManagerId = eh.EmployeeId
+        )
+        SELECT * FROM EmployeeHierarchy")
+    .ToListAsync();
+```
+
+---
+
+### Summary of the "Pyramid" Logic
+
+1.  **The Root:** The President has `ManagerId = NULL`.
+2.  **The Leaf:** Employees at the bottom of the pyramid have an empty `Subordinates` collection.
+3.  **The Relationship:** It is a **1-to-Many** relationship. One manager can have many subordinates, but each subordinate has only one manager.
+4.  **Scaling:** For very large hierarchies (millions of rows), the "Adjacency List" (ManagerId) can become slow for deep tree searches. In those advanced cases, developers use the **HierarchyId** data type in SQL Server, but for most corporate applications, the `ManagerId` approach shown above is the standard.
+***
