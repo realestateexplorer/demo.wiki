@@ -3369,3 +3369,141 @@ explain how to setup base url for axios api calls in React/Typescript
 
 I'm focusing on crafting a concise explanation of setting up a base URL for Axios calls in a React app with TypeScript. I've broken it down into installation, leveraging environment variables for storage, and the creation of the Axios instance, which I see as the crux of the configuration. I want to convey best practices clearly.
 ***
+explain how to make sure that axios https api calls are not redirected to http by the .Net core backend
+***
+When your HTTPS Axios calls are being redirected to HTTP by a .NET Core backend, it is usually due to one of three things: **SSL Termination issues** (backend doesn't realize the request was originally HTTPS), **Incorrect Middleware ordering**, or **Environment configuration**.
+
+Here is how to ensure your .NET Core API maintains HTTPS.
+
+---
+
+### 1. Configure "Forwarded Headers" (Most Common)
+If your .NET API is running behind a proxy (like Nginx, IIS, Apache, or Docker), the proxy often communicates with .NET over HTTP. .NET then thinks the request is insecure and tries to redirect it.
+
+To fix this, you must tell .NET to trust the `X-Forwarded-Proto` header.
+
+**In `Program.cs`:**
+```csharp
+using Microsoft.AspNetCore.HttpOverrides;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// 1. Configure the options
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedFor;
+    // Only use these for known proxies or clear them for development
+    options.KnownNetworks.Clear(); 
+    options.KnownProxies.Clear();
+});
+
+var app = builder.Build();
+
+// 2. Use the middleware (Must be BEFORE UseHttpsRedirection and UseRouting)
+app.UseForwardedHeaders();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
+app.UseHttpsRedirection();
+// ... rest of middleware
+```
+
+---
+
+### 2. Check Middleware Order
+The order of middleware in `Program.cs` is critical. If `UseHttpsRedirection` is placed incorrectly or if you have custom logic redirecting traffic, it will cause issues.
+
+**Correct Order:**
+1. `UseForwardedHeaders()` (Essential for proxies)
+2. `UseHsts()` (Security header for production)
+3. `UseHttpsRedirection()` (The actual redirector)
+4. `UseCors()` (Must come before Routing/Endpoints)
+5. `UseRouting()`
+6. `UseAuthentication()`
+7. `UseAuthorization()`
+
+---
+
+### 3. Set the HTTPS Port explicitly
+Sometimes .NET tries to redirect to HTTPS but doesn't know which port to use, so it defaults to something that fails or causes a loop. You can explicitly define the HTTPS port.
+
+**In `appsettings.json`:**
+```json
+{
+  "HttpRedirection": {
+    "HttpsPort": 443
+  }
+}
+```
+**Or in `Program.cs`:**
+```csharp
+builder.Services.AddHttpsRedirection(options =>
+{
+    options.RedirectStatusCode = StatusCodes.Status307TemporaryRedirect;
+    options.HttpsPort = 443; // Or 5001 for local dev
+});
+```
+
+---
+
+### 4. Verify Local Launch Settings
+If this is happening during local development, check your `Properties/launchSettings.json`. Ensure the `applicationUrl` includes the HTTPS version and that your browser trusts the .NET dev certificate.
+
+```json
+"profiles": {
+  "http": {
+    "commandName": "Project",
+    "dotnetRunMessages": true,
+    "launchBrowser": true,
+    "launchUrl": "swagger",
+    "applicationUrl": "https://localhost:7001;http://localhost:5001",
+    "environmentVariables": {
+      "ASPNETCORE_ENVIRONMENT": "Development"
+    }
+  }
+}
+```
+*Note: Run `dotnet dev-certs https --trust` in your terminal to ensure your machine trusts the local HTTPS connection.*
+
+---
+
+### 5. Axios/Frontend Check
+Ensure your Axios `baseURL` is not accidentally using `http`. 
+
+In your `.env` file:
+```env
+# WRONG
+VITE_API_URL=http://api.myapp.com
+# RIGHT
+VITE_API_URL=https://api.myapp.com
+```
+
+If you call an `http` URL from an `https` site, most modern browsers will block it anyway due to **Mixed Content Errors**.
+
+---
+
+### 6. When to REMOVE `UseHttpsRedirection`
+In modern cloud environments (like Azure App Service, AWS ECS, or Kubernetes with an Ingress), the **Load Balancer** handles the HTTPS connection (SSL Termination) and passes the request to your container via HTTP.
+
+In these specific cases:
+1. The Load Balancer handles the HTTP -> HTTPS redirect.
+2. **You should remove/comment out `app.UseHttpsRedirection()`** in your code for the production environment.
+3. If you leave it in, and the Forwarded Headers (Step 1) aren't configured perfectly, you will get an **Infinite Redirect Loop** (Browser -> HTTPS LB -> HTTP App -> Redirect to HTTPS -> LB -> HTTP App...).
+
+```csharp
+if (app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
+// In production, let the Load Balancer/Nginx handle the redirect.
+```
+
+### Summary Checklist:
+1. Is your `baseURL` in React set to `https`?
+2. Did you call `app.UseForwardedHeaders()` before anything else?
+3. Is your middleware order correct?
+4. If you are behind a proxy, does the proxy send the `X-Forwarded-Proto: https` header?
+***
