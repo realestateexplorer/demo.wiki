@@ -236,3 +236,90 @@ stages:
 *   **Application Settings**: The `appSettings` property in the `AzureWebApp@1` task is the best way to ensure your API points to the correct SQL Server instance once it's deployed to Azure.
 *   **Future Updates**: If you ever add a new table or column in the future, you will need to either re-add the migration steps or apply the SQL changes to your database manually before running this pipeline.
 ***
+change in the yaml vmImage: 'windows-latest'
+***
+Updating the `vmImage` to `windows-latest` is a common choice, especially if you have dependencies on specific Windows-based build tools or if you prefer using PowerShell for your script tasks.
+
+Here is the updated YAML pipeline. Since we are using a Windows image, the `script` tasks will now run in **PowerShell** by default instead of Bash.
+
+```yaml
+trigger:
+- main
+
+pool:
+  # Using Windows-based build agent
+  vmImage: 'windows-latest'
+
+variables:
+  buildConfiguration: 'Release'
+  # Path to your Web API project file
+  webProjectPath: '**/MyApiProject.csproj' 
+
+stages:
+- stage: Build
+  displayName: 'Build and Package'
+  jobs:
+  - job: Build
+    steps:
+    - task: UseDotNet@2
+      displayName: 'Install .NET SDK'
+      inputs:
+        version: '8.x' # Adjust to your .NET version (6.x, 7.x, 8.x)
+
+    - script: dotnet restore
+      displayName: 'Restore NuGet Packages'
+
+    - script: dotnet build --configuration $(buildConfiguration) --no-restore
+      displayName: 'Build Project'
+
+    # Build and bundle the API into a zip file
+    - task: DotNetCoreCLI@2
+      displayName: 'Publish API'
+      inputs:
+        command: 'publish'
+        publishWebProjects: true
+        arguments: '--configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)'
+        zipAfterPublish: true
+
+    # Upload the zipped API to Azure DevOps artifacts
+    - publish: $(Build.ArtifactStagingDirectory)
+      artifact: drop
+      displayName: 'Publish Artifacts'
+
+- stage: Deploy
+  displayName: 'Deploy to Azure'
+  dependsOn: Build
+  condition: succeeded()
+  jobs:
+  - deployment: Deploy
+    environment: 'Production' # Matches the Environment name in Azure DevOps Pipelines
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: current
+            artifact: drop
+
+          # Deploy the API to Azure App Service
+          - task: AzureWebApp@1
+            displayName: 'Deploy Web API'
+            inputs:
+              azureSubscription: 'Your-Azure-Subscription-Service-Connection'
+              appName: 'your-app-service-name'
+              # On Windows agents, backslashes are standard, but the task handles both
+              package: '$(Pipeline.Workspace)\drop\*.zip'
+              
+              # Overrides the connection string in appsettings.json to point to your SQL Server
+              appSettings: '-ConnectionStrings:DefaultConnection "$(sqldb-connection-string)"'
+```
+
+### Key changes and observations with `windows-latest`:
+
+1.  **Shell Syntax:** On `windows-latest`, the `script` task executes in **PowerShell**. If you were to add complex logic (like environment variables or file manipulation), you would use PowerShell syntax (e.g., `$env:VAR_NAME`) rather than Bash syntax.
+2.  **Path Separators:** While .NET Core is cross-platform and generally accepts forward slashes `/`, Windows uses backslashes `\`. In the `package` path for the deployment task, I updated it to `$(Pipeline.Workspace)\drop\*.zip` to follow Windows standards, though Azure DevOps tasks are usually smart enough to handle either.
+3.  **Performance:** `windows-latest` images can sometimes take slightly longer to "spin up" (initialize) compared to `ubuntu-latest`, but they offer full compatibility with legacy .NET Framework tools if you ever need to mix them into your pipeline.
+4.  **Case Sensitivity:** Unlike Linux, the file system on Windows is **case-insensitive**. This makes the pipeline a bit more forgiving if your folder or project names have inconsistent casing.
+
+### Reminder on Connection Strings:
+Since we removed the Migration step, ensure that the connection string passed in `appSettings` (`$(sqldb-connection-string)`) is correctly configured in your **Variable Group** or **Pipeline Variables** to point to your existing, up-to-date SQL Server database.
+***
