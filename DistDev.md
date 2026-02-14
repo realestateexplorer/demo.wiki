@@ -148,3 +148,91 @@ The `AzureWebApp@1` task includes an `appSettings` input. This allows you to inj
 4.  **Rollbacks:**
     Always back up your database before a deployment or use a "Staging" database slot to test the migration script before applying it to Production.
 ***
+remove Idempotent Migration step as the database exists and is up to date
+***
+If the database schema is already managed or you prefer to handle updates manually, you can simplify the pipeline significantly. 
+
+In this version, we remove the **dotnet-ef tool installation**, the **SQL script generation**, and the **SQL deployment task**. The pipeline now focuses purely on building, packaging, and deploying the application code.
+
+### Updated YAML Pipeline
+
+```yaml
+trigger:
+- main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  buildConfiguration: 'Release'
+  webProjectPath: '**/MyApiProject.csproj' # Path to your API project
+
+stages:
+- stage: Build
+  displayName: 'Build and Package'
+  jobs:
+  - job: Build
+    steps:
+    - task: UseDotNet@2
+      displayName: 'Install .NET SDK'
+      inputs:
+        version: '8.x' # Use your specific version
+
+    - script: dotnet restore
+      displayName: 'Restore NuGet Packages'
+
+    - script: dotnet build --configuration $(buildConfiguration) --no-restore
+      displayName: 'Build Project'
+
+    # Publish the API binaries
+    - task: DotNetCoreCLI@2
+      displayName: 'Publish API'
+      inputs:
+        command: 'publish'
+        publishWebProjects: true
+        arguments: '--configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)'
+        zipAfterPublish: true
+
+    # Upload only the API zip
+    - publish: $(Build.ArtifactStagingDirectory)
+      artifact: drop
+      displayName: 'Publish Artifacts'
+
+- stage: Deploy
+  displayName: 'Deploy to Azure'
+  dependsOn: Build
+  condition: succeeded()
+  jobs:
+  - deployment: Deploy
+    environment: 'Production'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: current
+            artifact: drop
+
+          # Deploy the API to Azure App Service
+          - task: AzureWebApp@1
+            displayName: 'Deploy Web API'
+            inputs:
+              azureSubscription: 'Your-Azure-Subscription-Service-Connection'
+              appName: 'your-app-service-name'
+              # This points to the zipped API published in the build stage
+              package: '$(Pipeline.Workspace)/drop/*.zip'
+              
+              # Ensure the App Service has the correct connection string to the existing DB
+              appSettings: '-ConnectionStrings:DefaultConnection "$(sqldb-connection-string)"'
+```
+
+### What was removed and why:
+
+1.  **`dotnet tool install --global dotnet-ef`**: Since we are no longer running Entity Framework commands during the build, we don't need to install the EF CLI tool on the build agent.
+2.  **`dotnet ef migrations script`**: This step previously generated the SQL file. Since your DB is up to date, we skip the generation of this artifact.
+3.  **`AzureSqlDacpacDeployment@1`**: This task was responsible for logging into your SQL Server and executing the script. By removing this, the pipeline will no longer attempt to modify the database schema.
+
+### Important Notes:
+*   **Connection Strings**: Even though the pipeline isn't changing the database schema, your API still needs to talk to it. Make sure the `sqldb-connection-string` variable is correctly set in your Azure DevOps **Variable Groups** or **Library**.
+*   **Application Settings**: The `appSettings` property in the `AzureWebApp@1` task is the best way to ensure your API points to the correct SQL Server instance once it's deployed to Azure.
+*   **Future Updates**: If you ever add a new table or column in the future, you will need to either re-add the migration steps or apply the SQL changes to your database manually before running this pipeline.
+***
