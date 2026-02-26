@@ -6,7 +6,7 @@ If you can solve these five, you are likely ready for the Infosys Specialist Pro
 [1360E - Polygon](https://www.google.com/url?sa=E&q=https%3A%2F%2Fcodeforces.com%2Fproblemset%2Fproblem%2F1360%2FE) (Grid/Matrix logic)
 [1324C - Frog Jumps](https://www.google.com/url?sa=E&q=https%3A%2F%2Fcodeforces.com%2Fproblemset%2Fproblem%2F1324%2FC) (Greedy/Strings)
 ***
-https://codeforces.com/problemset/problem/1352/C
+[1352C - K-th Not Divisible by n](https://www.google.com/url?sa=E&q=https%3A%2F%2Fcodeforces.com%2Fproblemset%2Fproblem%2F1352%2FC) (Logic/Math)
 ***
 You are given two positive integers n
  and k
@@ -95,6 +95,8 @@ public class Program
 3.  **Data Types:** It uses `long` (64-bit integer). Since $n$ and $k$ are $10^9$, the result can reach $2 \times 10^9$. While this technically fits in a signed 32-bit `int`, using `long` is the safer practice in competitive programming to avoid overflow during intermediate calculations.
 4.  **Handling Multiple Test Cases:** It correctly reads the first integer $t$ and loops through each scenario as required by the problem format.
 ***
+[455A - Boredom](https://www.google.com/url?sa=E&q=https%3A%2F%2Fcodeforces.com%2Fproblemset%2Fproblem%2F455%2FA) (Classic DP - very similar to Infosys "Specialist" questions)
+***
 A. Boredom
 time limit per test1 second
 memory limit per test256 megabytes
@@ -182,6 +184,8 @@ public class Program
 
 ### Practice Tip:
 To optimize memory, you can solve this using only three variables instead of a full `dp[100001]` array (since `dp[i]` only depends on `dp[i-1]` and `dp[i-2]`), but in a contest, the array approach is clearer and less prone to errors.
+***
+[115A - Party](https://www.google.com/url?sa=E&q=https%3A%2F%2Fcodeforces.com%2Fproblemset%2Fproblem%2F115%2FA) (Trees/Graphs)
 ***
 A. Party
 time limit per test3 seconds
@@ -277,6 +281,8 @@ public class Program
 *   **Problem Identification:** The hardest part of this question is realizing it's a "Max Depth of Tree" problem.
 *   **Edge Cases:** The code handles the case where everyone is their own boss (Result = 1) or everyone is in one long line (Result = N).
 *   **Hierarchy Problems:** Infosys often asks questions involving "Parent-Child" relationships in data, and this pattern is the standard way to solve them.
+***
+[1360E - Polygon](https://www.google.com/url?sa=E&q=https%3A%2F%2Fcodeforces.com%2Fproblemset%2Fproblem%2F1360%2FE) (Grid/Matrix logic)
 ***
 E. Polygon
 time limit per test2 seconds
@@ -471,6 +477,8 @@ For each test case, print the answer — the minimum possible value of d
  from the cell 0
  if it jumps by no more than d
  at once.
+***
+[1324C - Frog Jumps](https://www.google.com/url?sa=E&q=https%3A%2F%2Fcodeforces.com%2Fproblemset%2Fproblem%2F1324%2FC) (Greedy/Strings)
 ***
 This problem (CodeForces 1324C) is a "Greedy" logic problem. It is a common pattern in Infosys coding tests for **Digital Specialist Engineer (DSE)** and **System Engineer (SE)** roles, as it requires realizing that a complex-sounding movement rule is actually a simple distance calculation.
 
