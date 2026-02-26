@@ -296,3 +296,48 @@ Netlify also works great with TanStack Start.
 
 **Note:** As of mid-2024, TanStack Start is in a **Beta/Early Access** phase. Things move fast, so if a command changes, check the [Official TanStack Start Docs](https://tanstack.com/router/v1/docs/framework/react/start/overview).
 ***
+explain what is TanStack DB
+***
+As of early 2025, **TanStack DB** is not a traditional database (like PostgreSQL or MongoDB). Instead, it is an **upcoming, experimental local-first data synchronization engine** being developed by Tanner Linsley and the TanStack team.
+
+If you are hearing about it in the context of **TanStack Start**, here is the breakdown of what it is and where it fits in the ecosystem.
+
+---
+
+### 1. It is "Local-First"
+Most web apps work like this: 
+*   User clicks button $\rightarrow$ Wait for server $\rightarrow$ Server updates DB $\rightarrow$ Update UI.
+
+**TanStack DB** aims to flip this:
+*   User clicks button $\rightarrow$ **Update local DB (Instant UI)** $\rightarrow$ TanStack DB syncs the change to the cloud in the background.
+
+It is designed to make apps work perfectly offline and feel "instant" because the UI is reading from a local database (likely SQLite or IndexedDB) rather than waiting for a network request.
+
+### 2. It is not a Storage Engine
+TanStack DB won't replace your actual database. You will likely still use **PostgreSQL**, **MySQL**, or **SQLite** on your server.
+*   **PostgreSQL:** Your source of truth on the server.
+*   **TanStack DB:** The "bridge" or "sync layer" that moves data between your server and the user's browser.
+
+### 3. Key Features (The Vision)
+*   **Full Type Safety:** Since it's TanStack, everything is typed. If you change a column in your DB, your frontend code will show a TypeScript error immediately.
+*   **Zero-Latency UI:** Because the data is stored locally on the user's device, searches and filters happen in milliseconds.
+*   **Automatic Sync:** It handles the "hard parts" of web development: revalidation, conflict resolution (when two people edit the same thing), and offline persistence.
+
+---
+
+### If you are building a TanStack Start app *right now*...
+You probably won't use "TanStack DB" yet because it is still in the experimental/early phase. Instead, you use the **"TanStack Data Stack,"** which consists of:
+
+1.  **TanStack Query (React Query):** This is the "brain" that manages fetching and caching data from your server.
+2.  **Server Functions:** (Inside TanStack Start) These are the bridge that lets your frontend talk to your actual database.
+3.  **Drizzle ORM or Prisma:** These are the tools you use *inside* your Server Functions to actually talk to your database (like Neon, Supabase, or MongoDB).
+
+### Summary: What should you use today?
+If you are building an app today and want the "TanStack experience," follow this stack:
+*   **Framework:** TanStack Start
+*   **State/Caching:** TanStack Query (built-in)
+*   **Database:** [Neon](https://neon.tech/) (PostgreSQL) or [Supabase](https://supabase.com/)
+*   **ORM:** [Drizzle ORM](https://orm.drizzle.team/) (Fastest and most type-safe)
+
+**Think of "TanStack DB" as the future "Sync" button for this entire stack.** It is the missing piece that will eventually allow you to turn any TanStack app into a high-performance, offline-capable, local-first application.
+***
