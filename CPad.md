@@ -136,3 +136,335 @@ public class Program
 4.  **Handle Nulls:** In C# 8.0+ / .NET 6+, be mindful of nullable reference types. Checking `if (input == null)` before starting shows maturity.
 5.  **Coding Speed:** CoderPad tracks your typing. Don't rush, but don't spend 10 minutes on a single `for` loop. If you forget a specific method name (like `string.Join` vs `String.Concat`), just tell the interviewer: *"I'm looking for the string join method, I'll just check the IntelliSense/Docs real quick."* (CoderPad usually has a basic autocomplete).
 ***
+Preparing for a CoderPad test in C# involves mastering common data structures and the .NET library. Below are the solutions for the first 3 problems we discussed, followed by 20 more high-frequency CoderPad problems with concise, optimized C# code.
+
+---
+
+### Solutions to the First 3 Problems
+
+#### 1. Group Anagrams
+*   **Logic:** Sort each string to create a "key." Use a Dictionary to group strings with the same key.
+*   **Complexity:** $O(N \cdot K \log K)$ where $N$ is number of strings and $K$ is max length.
+
+```csharp
+public IList<IList<string>> GroupAnagrams(string[] strs) {
+    var groups = new Dictionary<string, List<string>>();
+    foreach (var s in strs) {
+        char[] characters = s.ToCharArray();
+        Array.Sort(characters);
+        string key = new string(characters);
+        if (!groups.ContainsKey(key)) groups[key] = new List<string>();
+        groups[key].Add(s);
+    }
+    return groups.Values.Cast<IList<string>>().ToList();
+}
+```
+
+#### 2. Meeting Room Scheduler (Min Rooms)
+*   **Logic:** Separate start and end times, sort them, and use two pointers to track concurrent meetings.
+
+```csharp
+public int GetMinRooms(List<Meeting> meetings) {
+    int[] starts = meetings.Select(m => m.Start).OrderBy(x => x).ToArray();
+    int[] ends = meetings.Select(m => m.End).OrderBy(x => x).ToArray();
+    int rooms = 0, endPtr = 0;
+    for (int i = 0; i < starts.Length; i++) {
+        if (starts[i] < ends[endPtr]) rooms++;
+        else endPtr++;
+    }
+    return rooms;
+}
+```
+
+#### 3. Thread-Safe Rate Limiter
+*   **Logic:** Use a `ConcurrentDictionary` and a `Queue` with a lock to manage a sliding time window.
+
+```csharp
+public class RateLimiter {
+    private readonly ConcurrentDictionary<string, Queue<DateTime>> _userCalls = new();
+    public bool IsAllowed(string userId, int limit, int seconds) {
+        var now = DateTime.UtcNow;
+        var queue = _userCalls.GetOrAdd(userId, _ => new Queue<DateTime>());
+        lock(queue) {
+            while (queue.Count > 0 && (now - queue.Peek()).TotalSeconds > seconds) queue.Dequeue();
+            if (queue.Count < limit) {
+                queue.Enqueue(now);
+                return true;
+            }
+            return false;
+        }
+    }
+}
+```
+
+---
+
+### 20 More High-Frequency Problems
+
+#### 4. Two Sum
+Find indices of two numbers that add up to a target.
+```csharp
+public int[] TwoSum(int[] nums, int target) {
+    var map = new Dictionary<int, int>();
+    for (int i = 0; i < nums.Length; i++) {
+        int complement = target - nums[i];
+        if (map.ContainsKey(complement)) return new[] { map[complement], i };
+        map[nums[i]] = i;
+    }
+    return null;
+}
+```
+
+#### 5. LRU Cache (Least Recently Used)
+The most common "Advanced" screen question. Use `Dictionary` + `LinkedList`.
+```csharp
+public class LRUCache {
+    private readonly int _capacity;
+    private readonly Dictionary<int, LinkedListNode<(int key, int val)>> _map = new();
+    private readonly LinkedList<(int key, int val)> _list = new();
+
+    public LRUCache(int capacity) => _capacity = capacity;
+
+    public int Get(int key) {
+        if (!_map.TryGetValue(key, out var node)) return -1;
+        _list.Remove(node);
+        _list.AddFirst(node);
+        return node.Value.val;
+    }
+
+    public void Put(int key, int value) {
+        if (_map.ContainsKey(key)) _list.Remove(_map[key]);
+        else if (_map.Count >= _capacity) {
+            _map.Remove(_list.Last.Value.key);
+            _list.RemoveLast();
+        }
+        _map[key] = _list.AddFirst((key, value));
+    }
+}
+```
+
+#### 6. Valid Parentheses
+Use a Stack to match opening and closing brackets.
+```csharp
+public bool IsValid(string s) {
+    var stack = new Stack<char>();
+    var pairs = new Dictionary<char, char> { {')','('}, {'}','{'}, {']','['} };
+    foreach (char c in s) {
+        if (pairs.ContainsKey(c)) {
+            if (stack.Count == 0 || stack.Pop() != pairs[c]) return false;
+        } else stack.Push(c);
+    }
+    return stack.Count == 0;
+}
+```
+
+#### 7. Reverse a Linked List
+Classic pointer manipulation.
+```csharp
+public ListNode ReverseList(ListNode head) {
+    ListNode prev = null, curr = head;
+    while (curr != null) {
+        ListNode nextTemp = curr.next;
+        curr.next = prev;
+        prev = curr;
+        curr = nextTemp;
+    }
+    return prev;
+}
+```
+
+#### 8. Merge Two Sorted Lists
+```csharp
+public ListNode MergeTwoLists(ListNode l1, ListNode l2) {
+    if (l1 == null) return l2;
+    if (l2 == null) return l1;
+    if (l1.val < l2.val) {
+        l1.next = MergeTwoLists(l1.next, l2);
+        return l1;
+    } else {
+        l2.next = MergeTwoLists(l1, l2.next);
+        return l2;
+    }
+}
+```
+
+#### 9. Best Time to Buy and Sell Stock
+```csharp
+public int MaxProfit(int[] prices) {
+    int minPrice = int.MaxValue, maxProfit = 0;
+    foreach (int p in prices) {
+        minPrice = Math.Min(minPrice, p);
+        maxProfit = Math.Max(maxProfit, p - minPrice);
+    }
+    return maxProfit;
+}
+```
+
+#### 10. Longest Substring Without Repeating Characters
+Sliding window with a HashSet.
+```csharp
+public int LengthOfLongestSubstring(string s) {
+    var set = new HashSet<char>();
+    int left = 0, max = 0;
+    for (int right = 0; right < s.Length; right++) {
+        while (set.Contains(s[right])) set.Remove(s[left++]);
+        set.Add(s[right]);
+        max = Math.Max(max, right - left + 1);
+    }
+    return max;
+}
+```
+
+#### 11. Fibonacci (Iterative for $O(1)$ space)
+```csharp
+public int Fib(int n) {
+    if (n <= 1) return n;
+    int a = 0, b = 1;
+    for (int i = 2; i <= n; i++) {
+        int temp = a + b;
+        a = b;
+        b = temp;
+    }
+    return b;
+}
+```
+
+#### 12. Valid Palindrome (Ignoring Case/Non-Alphanumeric)
+```csharp
+public bool IsPalindrome(string s) {
+    int l = 0, r = s.Length - 1;
+    while (l < r) {
+        if (!char.IsLetterOrDigit(s[l])) l++;
+        else if (!char.IsLetterOrDigit(s[r])) r--;
+        else if (char.ToLower(s[l++]) != char.ToLower(s[r--])) return false;
+    }
+    return true;
+}
+```
+
+#### 13. FizzBuzz (The Warm-up)
+```csharp
+public IList<string> FizzBuzz(int n) {
+    return Enumerable.Range(1, n).Select(i => 
+        (i % 15 == 0) ? "FizzBuzz" : 
+        (i % 3 == 0) ? "Fizz" : 
+        (i % 5 == 0) ? "Buzz" : i.ToString()
+    ).ToList();
+}
+```
+
+#### 14. First Unique Character in a String
+```csharp
+public int FirstUniqChar(string s) {
+    var counts = s.GroupBy(c => c).ToDictionary(g => g.Key, g => g.Count());
+    for (int i = 0; i < s.Length; i++)
+        if (counts[s[i]] == 1) return i;
+    return -1;
+}
+```
+
+#### 15. Invert a Binary Tree
+```csharp
+public TreeNode InvertTree(TreeNode root) {
+    if (root == null) return null;
+    TreeNode temp = root.left;
+    root.left = InvertTree(root.right);
+    root.right = InvertTree(temp);
+    return root;
+}
+```
+
+#### 16. Intersection of Two Arrays
+```csharp
+public int[] Intersect(int[] nums1, int[] nums2) {
+    var set = new HashSet<int>(nums1);
+    return nums2.Where(n => set.Contains(n)).Distinct().ToArray();
+}
+```
+
+#### 17. Binary Search
+```csharp
+public int Search(int[] nums, int target) {
+    int low = 0, high = nums.Length - 1;
+    while (low <= high) {
+        int mid = low + (high - low) / 2;
+        if (nums[mid] == target) return mid;
+        if (nums[mid] < target) low = mid + 1;
+        else high = mid - 1;
+    }
+    return -1;
+}
+```
+
+#### 18. Maximum Subarray (Kadane’s Algorithm)
+```csharp
+public int MaxSubArray(int[] nums) {
+    int currentSum = nums[0], maxSum = nums[0];
+    for (int i = 1; i < nums.Length; i++) {
+        currentSum = Math.Max(nums[i], currentSum + nums[i]);
+        maxSum = Math.Max(maxSum, currentSum);
+    }
+    return maxSum;
+}
+```
+
+#### 19. Single Number (Find the non-duplicate using XOR)
+```csharp
+public int SingleNumber(int[] nums) {
+    int result = 0;
+    foreach (int n in nums) result ^= n; // XOR cancels out duplicates
+    return result;
+}
+```
+
+#### 20. Valid Anagram (Frequency Array)
+```csharp
+public bool IsAnagram(string s, string t) {
+    if (s.Length != t.Length) return false;
+    int[] counter = new int[26];
+    for (int i = 0; i < s.Length; i++) {
+        counter[s[i] - 'a']++;
+        counter[t[i] - 'a']--;
+    }
+    return counter.All(x => x == 0);
+}
+```
+
+#### 21. Lowest Common Ancestor (BST)
+```csharp
+public TreeNode LowestCommonAncestor(TreeNode root, TreeNode p, TreeNode q) {
+    if (p.val < root.val && q.val < root.val) return LowestCommonAncestor(root.left, p, q);
+    if (p.val > root.val && q.val > root.val) return LowestCommonAncestor(root.right, p, q);
+    return root;
+}
+```
+
+#### 22. Singleton Pattern (Thread-safe)
+```csharp
+public sealed class Logger {
+    private static readonly Lazy<Logger> _instance = new(() => new Logger());
+    public static Logger Instance => _instance.Value;
+    private Logger() { } // Private constructor
+}
+```
+
+#### 23. Number of Islands (DFS on Grid)
+```csharp
+public int NumIslands(char[][] grid) {
+    int count = 0;
+    for (int r = 0; r < grid.Length; r++) {
+        for (int c = 0; c < grid[0].Length; c++) {
+            if (grid[r][c] == '1') {
+                count++;
+                DFS(grid, r, c);
+            }
+        }
+    }
+    return count;
+}
+private void DFS(char[][] g, int r, int c) {
+    if (r < 0 || c < 0 || r >= g.Length || c >= g[0].Length || g[r][c] == '0') return;
+    g[r][c] = '0'; // Sink the island
+    DFS(g, r+1, c); DFS(g, r-1, c); DFS(g, r, c+1); DFS(g, r, c-1);
+}
+***
