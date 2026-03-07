@@ -136,6 +136,85 @@ public class Program
 4.  **Handle Nulls:** In C# 8.0+ / .NET 6+, be mindful of nullable reference types. Checking `if (input == null)` before starting shows maturity.
 5.  **Coding Speed:** CoderPad tracks your typing. Don't rush, but don't spend 10 minutes on a single `for` loop. If you forget a specific method name (like `string.Join` vs `String.Concat`), just tell the interviewer: *"I'm looking for the string join method, I'll just check the IntelliSense/Docs real quick."* (CoderPad usually has a basic autocomplete).
 ***
+To help you prepare, here are the formal problem statements for the 23 C# solutions provided in the previous message. In a CoderPad interview, these are typically the instructions the interviewer will paste into the top of the pad as a comment.
+
+---
+
+### Core Interview Problems
+
+**1. Group Anagrams**  
+Given an array of strings `strs`, group the anagrams together. You can return the answer in any order. An Anagram is a word or phrase formed by rearranging the letters of a different word or phrase, typically using all the original letters exactly once.
+
+**2. Meeting Rooms II**  
+Given an array of meeting time intervals consisting of start and end times `[[s1,e1],[s2,e2],...]`, find the minimum number of conference rooms required.
+
+**3. API Rate Limiter**  
+Implement a `RateLimiter` class. Given a `userId`, a `limit` (max requests allowed), and a `window` (time in seconds), determine if a specific request should be allowed or blocked based on a sliding time window. Ensure the solution is thread-safe.
+
+---
+
+### Data Structures & Algorithms (High-Frequency)
+
+**4. Two Sum**  
+Given an array of integers `nums` and an integer `target`, return indices of the two numbers such that they add up to `target`. You may assume that each input would have exactly one solution, and you may not use the same element twice.
+
+**5. LRU Cache**  
+Design a data structure that follows the constraints of a Least Recently Used (LRU) cache. Implement the `Get(key)` and `Put(key, value)` methods such that both operations run in $O(1)$ average time complexity.
+
+**6. Valid Parentheses**  
+Given a string `s` containing just the characters `'('`, `')'`, `'{'`, `'}'`, `'['` and `']'`, determine if the input string is valid. An input string is valid if open brackets are closed by the same type of brackets and in the correct order.
+
+**7. Reverse Linked List**  
+Given the `head` of a singly linked list, reverse the list and return the reversed list. Try to do this in place.
+
+**8. Merge Two Sorted Lists**  
+Merge two sorted linked lists and return it as a sorted list. The list should be made by splicing together the nodes of the first two lists.
+
+**9. Best Time to Buy and Sell Stock**  
+You are given an array `prices` where `prices[i]` is the price of a given stock on the $i^{th}$ day. You want to maximize your profit by choosing a single day to buy one stock and choosing a different day in the future to sell that stock. Return the maximum profit.
+
+**10. Longest Substring Without Repeating Characters**  
+Given a string `s`, find the length of the longest substring without repeating characters.
+
+**11. Fibonacci Number**  
+The Fibonacci numbers, commonly denoted $F(n)$, form a sequence such that each number is the sum of the two preceding ones, starting from 0 and 1. Given $n$, calculate $F(n)$. Optimize for $O(1)$ space.
+
+**12. Valid Palindrome**  
+A phrase is a palindrome if, after converting all uppercase letters into lowercase letters and removing all non-alphanumeric characters, it reads the same forward and backward. Given a string `s`, return `true` if it is a palindrome.
+
+**13. FizzBuzz**  
+Given an integer `n`, return a string array where `answer[i]` is "FizzBuzz" if $i$ is divisible by 3 and 5, "Fizz" if divisible by 3, "Buzz" if divisible by 5, or the string representation of the number otherwise.
+
+**14. First Unique Character in a String**  
+Given a string `s`, find the first non-repeating character in it and return its index. If it does not exist, return -1.
+
+**15. Invert Binary Tree**  
+Given the `root` of a binary tree, invert the tree (swap every left and right child) and return its root.
+
+**16. Intersection of Two Arrays**  
+Given two integer arrays `nums1` and `nums2`, return an array of their intersection. Each element in the result must be unique and you may return the result in any order.
+
+**17. Binary Search**  
+Given an array of integers `nums` which is sorted in ascending order, and an integer `target`, write a function to search `target` in `nums`. If `target` exists, then return its index. Otherwise, return -1. You must write an algorithm with $O(\log n)$ runtime complexity.
+
+**18. Maximum Subarray (Kadane’s Algorithm)**  
+Given an integer array `nums`, find the contiguous subarray (containing at least one number) which has the largest sum and return its sum.
+
+**19. Single Number**  
+Given a non-empty array of integers `nums`, every element appears twice except for one. Find that single one. You must implement a solution with a linear runtime complexity and use only constant extra space.
+
+**20. Valid Anagram**  
+Given two strings `s` and `t`, return `true` if `t` is an anagram of `s`, and `false` otherwise.
+
+**21. Lowest Common Ancestor of a BST**  
+Given a binary search tree (BST), find the lowest common ancestor (LCA) node of two given nodes in the BST. The LCA is defined between two nodes $p$ and $q$ as the lowest node in $T$ that has both $p$ and $q$ as descendants.
+
+**22. Thread-Safe Singleton**  
+Implement a `Logger` class using the Singleton pattern. Ensure the implementation is thread-safe, prevents multiple instantiation, and utilizes "Lazy Loading" to conserve resources.
+
+**23. Number of Islands**  
+Given an `m x n` 2D binary grid which represents a map of '1's (land) and '0's (water), return the number of islands. An island is surrounded by water and is formed by connecting adjacent lands horizontally or vertically.
+***
 Preparing for a CoderPad test in C# involves mastering common data structures and the .NET library. Below are the solutions for the first 3 problems we discussed, followed by 20 more high-frequency CoderPad problems with concise, optimized C# code.
 
 ---
