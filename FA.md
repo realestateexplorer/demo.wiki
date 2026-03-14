@@ -103,3 +103,29 @@ final_values = portfolio_paths[-1]
 # Prediction: What is the 5th percentile (worst case)?
 print(f"95% Confidence you will have at least: ${np.percentile(final_values, 5):,.2f}")
 ```
+***
+Building a financial adviser app requires a combination of wealth management tools, portfolio tracking, data visualization, and financial planning logic.
+
+Here is a list of high-quality GitHub projects categorized by their role in a financial adviser ecosystem:
+
+### 1. Full-Stack Wealth Management Platforms
+These are complete "Operating Systems" for money. You can study their architecture or fork them to build your custom adviser app.
+
+*   **[Maybe](https://github.com/maybe-finance/maybe):** Originally a VC-backed startup that went open-source. It is a powerful personal finance and wealth management tool built with Ruby on Rails. It handles net worth tracking, investment accounts, and retirement planning.
+*   **[Ghostfolio](https://github.com/ghostfolio/ghostfolio):** A privacy-first wealth management tool built with Node.js and Angular. It’s excellent for tracking stocks, ETFs, and crypto, and it includes features like portfolio analytics and "target asset allocation"—a core feature for any financial adviser.
+*   **[Firefly III](https://github.com/firefly-iii/firefly-iii):** A highly detailed personal finance manager. While focused on budgeting, its double-entry bookkeeping system and robust API make it a great backend for an advisory tool.
+
+### 2. Quantitative Finance & Portfolio Math
+An adviser app needs to calculate CAGR, volatility, Sharpe ratios, and future projections. These libraries handle the "math" side.
+
+*   **[QuantLib](https://github.com/lballabio/quantlib):** The gold standard for quantitative finance. It is used for modeling, pricing, and risk management. If your app needs to handle bonds, options, or complex yield curves, this is the library.
+*   **[PyPortfolioOpt](https://github.com/robertmartin8/PyPortfolioOpt):** A Python library that implements financial portfolio optimization, including **Modern Portfolio Theory (MPT)** and Black-Litterman model. Essential if your app suggests "optimized" portfolios to clients.
+*   **[finstats](https://github.com/Lettieri/finstats):** A lightweight library for financial statistics and ratios.
+
+### 3. Market Data & API Wrappers
+To provide advice, you need real-time or historical data.
+
+*   **[yfinance](https://github.com/ranaroussi/yfinance):** The most popular Python wrapper for Yahoo Finance. It allows you to pull historical market data, company financials, and real-time prices for free.
+*   **[Investpy](https://github.com/alvarobartt/investpy):** A Python library to retrieve data from Investing.com, covering stocks, funds, ETFs, and commodities.
+*   **[Lemon.markets Python SDK](https://github.com/lemon-markets/lemon-markets-python):** If you want to build an "Auto-Adviser" or
+***
