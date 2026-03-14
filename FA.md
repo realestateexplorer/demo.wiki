@@ -104,28 +104,52 @@ final_values = portfolio_paths[-1]
 print(f"95% Confidence you will have at least: ${np.percentile(final_values, 5):,.2f}")
 ```
 ***
-Building a financial adviser app requires a combination of wealth management tools, portfolio tracking, data visualization, and financial planning logic.
+To build a financial adviser app, you need a combination of portfolio tracking, financial planning logic (math), market data integration, and professional-grade data visualization.
 
-Here is a list of high-quality GitHub projects categorized by their role in a financial adviser ecosystem:
+Here is a list of high-quality GitHub projects categorized by their role in a financial advisory ecosystem.
 
 ### 1. Full-Stack Wealth Management Platforms
-These are complete "Operating Systems" for money. You can study their architecture or fork them to build your custom adviser app.
+These serve as excellent "blueprints" or backends for an advisory app.
 
-*   **[Maybe](https://github.com/maybe-finance/maybe):** Originally a VC-backed startup that went open-source. It is a powerful personal finance and wealth management tool built with Ruby on Rails. It handles net worth tracking, investment accounts, and retirement planning.
-*   **[Ghostfolio](https://github.com/ghostfolio/ghostfolio):** A privacy-first wealth management tool built with Node.js and Angular. It’s excellent for tracking stocks, ETFs, and crypto, and it includes features like portfolio analytics and "target asset allocation"—a core feature for any financial adviser.
-*   **[Firefly III](https://github.com/firefly-iii/firefly-iii):** A highly detailed personal finance manager. While focused on budgeting, its double-entry bookkeeping system and robust API make it a great backend for an advisory tool.
+*   **[Maybe](https://github.com/maybe-finance/maybe):** (Ruby on Rails) Originally a VC-backed startup, now open-source. It is a robust OS for personal finance, featuring net worth tracking, investment insights, and retirement planning.
+*   **[Ghostfolio](https://github.com/ghostfolio/ghostfolio):** (Node.js/Angular) A privacy-first wealth management tool. It excels at **Asset Allocation** and tracking various asset classes (stocks, ETFs, crypto). It includes "Target Weighting" features, which are essential for an adviser managing a client’s portfolio.
+*   **[Firefly III](https://github.com/firefly-iii/firefly-iii):** (PHP/Laravel) A highly detailed personal finance manager. While more focused on budgeting, its double-entry bookkeeping engine is perfect for building a backend that requires 100% financial accuracy.
 
-### 2. Quantitative Finance & Portfolio Math
-An adviser app needs to calculate CAGR, volatility, Sharpe ratios, and future projections. These libraries handle the "math" side.
+### 2. Portfolio Optimization & Strategy (The "Brain")
+An adviser app needs to recommend *how* to invest. These libraries handle the complex financial math.
 
-*   **[QuantLib](https://github.com/lballabio/quantlib):** The gold standard for quantitative finance. It is used for modeling, pricing, and risk management. If your app needs to handle bonds, options, or complex yield curves, this is the library.
-*   **[PyPortfolioOpt](https://github.com/robertmartin8/PyPortfolioOpt):** A Python library that implements financial portfolio optimization, including **Modern Portfolio Theory (MPT)** and Black-Litterman model. Essential if your app suggests "optimized" portfolios to clients.
-*   **[finstats](https://github.com/Lettieri/finstats):** A lightweight library for financial statistics and ratios.
+*   **[PyPortfolioOpt](https://github.com/robertmartin8/PyPortfolioOpt):** (Python) This is the gold standard for financial engineering on GitHub. It implements **Modern Portfolio Theory (MPT)**, Black-Litterman models, and Risk Parity. It helps your app calculate the "Efficient Frontier" for a client.
+*   **[FinQuant](https://github.com/fomightuez/FinQuant):** (Python) A library for analyzing equity portfolios, calculating Sharpe ratios, volatility, and cumulative returns.
+*   **[QuantLib](https://github.com/lballabio/quantlib):** (C++/Python/Java) The most comprehensive library for quantitative finance. Use this if your adviser app needs to handle complex instruments like bonds, options, or fixed-income products.
 
-### 3. Market Data & API Wrappers
-To provide advice, you need real-time or historical data.
+### 3. Market Data & Analysis
+You cannot provide advice without data. These tools aggregate market information.
 
-*   **[yfinance](https://github.com/ranaroussi/yfinance):** The most popular Python wrapper for Yahoo Finance. It allows you to pull historical market data, company financials, and real-time prices for free.
-*   **[Investpy](https://github.com/alvarobartt/investpy):** A Python library to retrieve data from Investing.com, covering stocks, funds, ETFs, and commodities.
-*   **[Lemon.markets Python SDK](https://github.com/lemon-markets/lemon-markets-python):** If you want to build an "Auto-Adviser" or
+*   **[OpenBB Terminal](https://github.com/OpenBB-finance/OpenBBTerminal):** (Python) Essentially an open-source Bloomberg Terminal. You can use their SDK to pull in macro-economic data, equity analysis, and crypto data into your app.
+*   **[yfinance](https://github.com/ranaroussi/yfinance):** (Python) The most popular wrapper for Yahoo Finance data. Perfect for getting historical price data and fundamental data (PE ratios, dividends) for free.
+*   **[Investpy](https://github.com/alvarobartt/investpy):** Great for retrieving data from Investing.com, which often has better coverage of international stocks and funds than Yahoo Finance.
+
+### 4. Financial Calculators & Planning
+Advisers spend a lot of time on "What If" scenarios (Mortgages, Retirement, Tax).
+
+*   **[Financial Calculators](https://github.com/maysunfaisal/financial-calculators):** (JavaScript/React) A collection of calculators for SIP (Systematic Investment Plans), Lumpsum investments, GST, and Mortgages.
+*   **[Fineract](https://github.com/apache/fineract):** (Java) An Apache project that provides a core banking platform. If your adviser app involves lending, credit scoring, or managing actual client deposits, this is the industrial-grade solution.
+
+### 5. UI Components & Data Visualization
+Financial apps rely heavily on charts to build trust and clarity.
+
+*   **[TradingView Lightweight Charts](https://github.com/tradingview/lightweight-charts):** (JavaScript) The industry standard for financial charts. It is high-performance and gives your app that "professional fintech" look.
+*   **[ApexCharts](https://github.com/apexcharts/apexcharts.js):** Excellent for pie charts (Asset Allocation) and area charts (Net worth over time) that are interactive and mobile-responsive.
+*   **[Fintech UI Kit (Figma/React)](https://github.com/design-to-code/fintech-ui):** While many UI kits are paid, searching GitHub for "Fintech UI" often yields React components specifically styled for balance displays and transaction lists.
+
+### 6. Security & Connectivity
+*   **[Plaid Node.js SDK](https://github.com/plaid/plaid-node):** Most adviser apps use Plaid to link to real bank accounts. This is the official library to handle that integration securely.
+*   **[Vault](https://github.com/hashicorp/vault):** Financial apps require extreme security. Use Vault to manage secrets, API keys, and sensitive client data encryption.
+
+### Recommended Stack for a Modern App:
+If you were to start today, a "Best of Breed" stack would look like:
+1.  **Frontend:** Next.js + Tailwind CSS + TradingView Charts.
+2.  **Backend:** FastAPI (Python) — allows you to easily use **PyPortfolioOpt** for the math logic.
+3.  **Database:** PostgreSQL (with TimescaleDB extension for price history).
+4.  **Data Source:** OpenBB SDK.
 ***
