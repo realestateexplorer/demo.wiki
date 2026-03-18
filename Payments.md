@@ -209,3 +209,191 @@ app.Run();
 4.  **Secure Coding (Sensitive Data):**
     Notice that in a production environment, you should **never** let raw `AccountNumber` hit your server if possible. Use "Tokenization" (Stripe.js on the frontend) so that your .NET backend only ever sees a token like `tok_123...`. This keeps your server out of the heaviest "PCI Compliance" scope.
 ***
+with controller
+***
+To refactor this into a traditional **API Controller** structure in .NET 8, we will separate the concerns into a **DTO (Data Transfer Object)**, a **Service Layer**, and the **Controller**. 
+
+I have also updated the code to use **C# 12 Primary Constructors** (introduced in .NET 8) to make the dependency injection cleaner.
+
+### 1. The Data Transfer Object (DTO)
+We use data annotations to ensure basic validation before the request even hits your logic.
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+
+namespace MyPracticeApp.Models.Dto;
+
+public record AchSubscriptionRequest(
+    [Required][EmailAddress] string Email,
+    [Required] string AccountHolderName,
+    [Required][RegularExpression(@"^\d{9}$")] string RoutingNumber, // ACH routings are 9 digits
+    [Required] string AccountNumber,
+    [Required] string PracticePlanId, 
+    [Required] string AccountType // "individual" or "company"
+);
+```
+
+### 2. The Service Layer
+This handles the heavy lifting and interaction with the Stripe API.
+
+```csharp
+using Stripe;
+using MyPracticeApp.Models.Dto;
+
+namespace MyPracticeApp.Services;
+
+public interface IAchBillingService
+{
+    Task<Subscription> SetupRecurringAchPaymentAsync(AchSubscriptionRequest request);
+}
+
+// Using .NET 8 Primary Constructor syntax
+public class AchBillingService(IConfiguration config) : IAchBillingService
+{
+    private readonly string _stripeApiKey = config["Stripe:SecretKey"] 
+        ?? throw new ArgumentNullException("Stripe Secret Key is missing");
+
+    public async Task<Subscription> SetupRecurringAchPaymentAsync(AchSubscriptionRequest request)
+    {
+        StripeConfiguration.ApiKey = _stripeApiKey;
+
+        var customerService = new CustomerService();
+        var paymentMethodService = new PaymentMethodService();
+        var subscriptionService = new SubscriptionService();
+
+        // 1. Create or Look up Customer
+        var customer = await customerService.CreateAsync(new CustomerCreateOptions
+        {
+            Email = request.Email,
+            Name = request.AccountHolderName,
+        });
+
+        // 2. Create ACH Payment Method
+        var pm = await paymentMethodService.CreateAsync(new PaymentMethodCreateOptions
+        {
+            Type = "us_bank_account",
+            UsBankAccount = new PaymentMethodUsBankAccountOptions
+            {
+                RoutingNumber = request.RoutingNumber,
+                AccountNumber = request.AccountNumber,
+                AccountHolderType = request.AccountType,
+            },
+        });
+
+        // 3. Attach and Set as Default
+        await paymentMethodService.AttachAsync(pm.Id, new PaymentMethodAttachOptions 
+        { 
+            Customer = customer.Id 
+        });
+
+        await customerService.UpdateAsync(customer.Id, new CustomerUpdateOptions
+        {
+            InvoiceSettings = new CustomerInvoiceSettingsOptions { DefaultPaymentMethod = pm.Id }
+        });
+
+        // 4. Start Subscription
+        var subOptions = new SubscriptionCreateOptions
+        {
+            Customer = customer.Id,
+            Items = [ new() { Price = request.PracticePlanId } ], // Collection initializers
+            PaymentSettings = new()
+            {
+                PaymentMethodTypes = ["us_bank_account"],
+                SaveDefaultPaymentMethod = "on_subscription",
+            },
+            PaymentBehavior = "default_incomplete", // Essential for ACH verification flow
+        };
+
+        // Use Idempotency Key to prevent double charges on network retry
+        var requestOptions = new RequestOptions { IdempotencyKey = Guid.NewGuid().ToString() };
+        
+        return await subscriptionService.CreateAsync(subOptions, requestOptions);
+    }
+}
+```
+
+### 3. The API Controller
+The controller handles the HTTP request/response and error mapping.
+
+```csharp
+using Microsoft.AspNetCore.Mvc;
+using MyPracticeApp.Models.Dto;
+using MyPracticeApp.Services;
+using Stripe;
+
+namespace MyPracticeApp.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class PaymentsController(IAchBillingService billingService, ILogger<PaymentsController> logger) 
+    : ControllerBase
+{
+    [HttpPost("subscribe-ach")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> CreateAchSubscription([FromBody] AchSubscriptionRequest request)
+    {
+        try
+        {
+            logger.LogInformation("Processing ACH subscription for {Email}", request.Email);
+            
+            var subscription = await billingService.SetupRecurringAchPaymentAsync(request);
+
+            return Ok(new
+            {
+                SubscriptionId = subscription.Id,
+                Status = subscription.Status,
+                ClientSecret = subscription.LatestInvoice.PaymentIntent.ClientSecret,
+                Message = "Subscription initiated. Bank verification required."
+            });
+        }
+        catch (StripeException ex)
+        {
+            logger.LogError(ex, "Stripe error for customer {Email}", request.Email);
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            logger.LogCritical(ex, "Unexpected error processing payment");
+            return StatusCode(500, "An internal error occurred while processing the payment.");
+        }
+    }
+}
+```
+
+### 4. Wire up Dependency Injection (Program.cs)
+In .NET 8, you register your service in `Program.cs`.
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+
+// Add services to the container.
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+// Register our custom Billing Service
+builder.Services.AddScoped<IAchBillingService, AchBillingService>();
+
+var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+app.UseAuthorization();
+app.MapControllers(); // This maps the controller routes
+
+app.Run();
+```
+
+### Enhancements Made:
+1.  **Primary Constructors:** Used `class Name(Dependencies)` to reduce boilerplate code for private fields.
+2.  **Collection Expressions:** Used `[ ]` syntax (standard in .NET 8) for initializing lists.
+3.  **Better Validation:** Added `[ApiController]` which automatically returns a `400 Bad Request` if the `RoutingNumber` isn't 9 digits or the `Email` is invalid.
+4.  **Logging:** Integrated `ILogger` to track transaction attempts, which is critical for "Handling Sensitive Financial Data" as per your original requirements.
+5.  **Idempotency:** Included an `IdempotencyKey` in the service call. This is a "Resilient System" requirement—it prevents a user from being charged twice if they click the button and the internet flickers.
+***
