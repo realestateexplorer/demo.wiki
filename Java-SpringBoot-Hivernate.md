@@ -4,6 +4,59 @@ This comprehensive list is categorized by technology and complexity, focusing on
 
 ### Phase 1: Core Java (Advanced)
 1.  How does the **G1 Garbage Collector** differ from ZGC or Shenandoah?
+The transition from **G1 (Garbage First)** to ultra-low latency collectors like **ZGC** and **Shenandoah** represents a massive shift in how the JVM manages memory.
+
+The fundamental difference lies in **when the application threads are stopped.** While G1 pauses the application to move objects, ZGC and Shenandoah do almost everything while the application is still running.
+
+---
+
+### 1. G1 GC (The "Balanced" Collector)
+G1 has been the default since Java 9. It divides the heap into regions and is **generational** (separating young and old objects).
+
+*   **How it works:** It identifies regions with the most "garbage" and collects them first (hence "Garbage First").
+*   **STW (Stop-The-World) Phases:** G1 must stop all application threads during the **Evacuation** phase (moving objects from one region to another to defragment memory). 
+*   **Pause Times:** Usually target 200ms. As the heap grows (e.g., 64GB+), these pauses can become significantly longer because moving more objects takes more time.
+*   **Best for:** General-purpose applications where a 100-200ms lag is acceptable.
+
+### 2. ZGC (The "Scalable" Low-Latency Collector)
+Introduced as production-ready in Java 15, ZGC is designed for ultra-low latency.
+
+*   **The Big Difference:** ZGC performs **Concurrent Compaction**. This means it moves objects from one memory location to another while the application threads are still running.
+*   **Pause Times:** Sub-millisecond (often < 0.1ms). Crucially, the pause time **does not increase** with the size of the heap. A 1TB heap has the same pause time as a 128MB heap.
+*   **How it works (Colored Pointers):** ZGC uses metadata bits in the object pointer itself (Colored Pointers) and "Load Barriers." When your code tries to access an object, the Load Barrier checks the pointer bits. If the object has been moved by the GC, the barrier "remaps" the pointer to the new location before your code ever sees it.
+*   **Best for:** Massive heaps (up to 16TB) and applications where latency is critical (e.g., high-frequency trading, real-time bidding).
+
+### 3. Shenandoah (The "Aggressive" Low-Latency Collector)
+Developed by Red Hat, Shenandoah is very similar to ZGC in its goals but uses a different technical approach.
+
+*   **The Big Difference:** Like ZGC, it does **Concurrent Evacuation**. It moves objects while the application is running.
+*   **Pause Times:** Very low (typically < 10ms), independent of heap size.
+*   **How it works (Brooks Pointers / Load Barriers):** Historically, Shenandoah used a "Brooks Pointer" (an extra field in every object pointing to itself). If the object moved, that pointer was updated to the new location. Modern versions use a "Load Reference Barrier" similar to ZGC.
+*   **Difference from ZGC:** Shenandoah is often more aggressive in compacting the heap. While ZGC was non-generational for a long time (Generational ZGC arrived in Java 21), Shenandoah has experimented with different regional strategies earlier.
+
+---
+
+### Comparison Table
+
+| Feature | G1 GC | ZGC | Shenandoah |
+| :--- | :--- | :--- | :--- |
+| **Primary Goal** | High throughput + Predictable pauses | Ultra-low latency | Ultra-low latency |
+| **Max Pause Time** | 100ms – 200ms+ | **< 1ms** | **< 10ms** |
+| **Pause vs Heap Size** | Pauses grow with heap size | Constant (Size doesn't matter) | Constant (Size doesn't matter) |
+| **Compaction** | Stop-The-World (STW) | **Concurrent** | **Concurrent** |
+| **Memory Overhead** | Moderate | Higher (due to Colored Pointers) | Higher (due to extra barriers) |
+| **Throughput** | High | Lower (CPU used for GC) | Lower (CPU used for GC) |
+| **Heap Size** | 4GB – 64GB+ | 8MB – 16TB | 8MB – Multiple TB |
+
+---
+
+### Summary: Which one to choose?
+
+1.  **Use G1** if you have a medium-sized heap and your application can tolerate occasional 200ms pauses. It is the most "mature" and resource-efficient in terms of CPU.
+2.  **Use ZGC** if you have a very large heap (32GB+) or your SLA requires **consistent sub-millisecond response times**. It is the gold standard for modern low-latency Java.
+3.  **Use Shenandoah** if you are on a distribution (like Red Hat OpenJDK) that supports it and you need ZGC-like performance but find it fits your specific workload's footprint better.
+
+**The Trade-off:** With ZGC and Shenandoah, you are essentially "trading CPU for Latency." Because the GC is doing work (moving objects) at the same time as your application, your overall application throughput might drop by 5-15% compared to G1, but you will never see a "long freeze."
 2.  Explain the internal working of **HashMap** in Java 8+ (handling collisions with balanced trees).
 3.  What is the difference between `CompletableFuture.supplyAsync()` and `runAsync()`?
 4.  How do you prevent a **Deadlock** in a multi-threaded application?
