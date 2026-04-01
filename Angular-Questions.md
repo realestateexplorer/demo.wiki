@@ -1,3 +1,11 @@
+# Table of Contents
+- [Introduction](#introduction)
+- [Usage Tips](#usage-tips)
+- [FAQ](#faq)
+
+
+
+
 This list is designed for **Senior and Lead Angular Developers**. It moves beyond basic syntax and focuses on architectural patterns, performance optimization, internal mechanics, and modern features (Signals, Deferrable Views, Standalone Components).
 
 ---
@@ -249,3 +257,12 @@ This list is designed for **Senior and Lead Angular Developers**. It moves beyon
 98. How do you use `Harnesses` (Component Dev Kit) to write more resilient component tests?
 99. Explain how to use the `fakeAsync` and `tick` utilities in tests.
 100. How do you mock an API call using `HttpTestingController`?
+
+## Introduction
+This is the intro section.
+
+## Usage Tips
+Some helpful tips.
+
+## FAQ
+Frequently asked questions.
