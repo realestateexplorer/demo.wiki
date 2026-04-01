@@ -57,6 +57,7 @@ Developed by Red Hat, Shenandoah is very similar to ZGC in its goals but uses a 
 3.  **Use Shenandoah** if you are on a distribution (like Red Hat OpenJDK) that supports it and you need ZGC-like performance but find it fits your specific workload's footprint better.
 
 **The Trade-off:** With ZGC and Shenandoah, you are essentially "trading CPU for Latency." Because the GC is doing work (moving objects) at the same time as your application, your overall application throughput might drop by 5-15% compared to G1, but you will never see a "long freeze."
+***
 2.  Explain the internal working of **HashMap** in Java 8+ (handling collisions with balanced trees).
 3.  What is the difference between `CompletableFuture.supplyAsync()` and `runAsync()`?
 4.  How do you prevent a **Deadlock** in a multi-threaded application?
