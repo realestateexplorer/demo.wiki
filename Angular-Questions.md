@@ -11,9 +11,7 @@ This list is designed for **Senior and Lead Angular Developers**. It moves beyon
 ---
 
 ### **Category 1: Core Architecture & Standalone Components**
-
 - [1](#1)
-
 1. How does the Angular bootstrap process work in a Standalone Component-based application compared to an `NgModule`-based one?
 2. Explain the benefits and drawbacks of moving a legacy enterprise application to a purely Standalone architecture.
 3. How do you handle "Shared Modules" logic in a world of Standalone Components?
