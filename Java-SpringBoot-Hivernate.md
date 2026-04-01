@@ -112,6 +112,78 @@ In Java 8, a clever trick is used:
 **Answer:** *Java uses the class name and identity hash code of the keys as a tie-breaker to maintain the order required for the Red-Black Tree.*
 ***
 3.  What is the difference between `CompletableFuture.supplyAsync()` and `runAsync()`?
+The difference between `CompletableFuture.supplyAsync()` and `runAsync()` boils down to whether the asynchronous task **returns a result** or simply **performs an action**.
+
+Here is the breakdown:
+
+### 1. `supplyAsync()`
+Use this when the asynchronous task **produces a value** that you need to use later in your processing pipeline.
+
+*   **Functional Interface:** Takes a `Supplier<U>`.
+*   **Return Type:** Returns `CompletableFuture<U>`.
+*   **Use Case:** Fetching data from a database, calling an external API, or performing a calculation.
+
+**Example:**
+```java
+CompletableFuture<String> future = CompletableFuture.supplyAsync(() -> {
+    // Simulate a long-running task
+    Thread.sleep(1000);
+    return "Data from API";
+});
+
+// You can chain the result
+future.thenApply(result -> result + " processed")
+      .thenAccept(System.out::println);
+```
+
+---
+
+### 2. `runAsync()`
+Use this when you want to run a task asynchronously for its **side effects** (fire-and-forget), and you do not need a result back.
+
+*   **Functional Interface:** Takes a `Runnable`.
+*   **Return Type:** Returns `CompletableFuture<Void>`.
+*   **Use Case:** Sending an email notification, logging data, or updating a cache where the success/failure of the task doesn't return data.
+
+**Example:**
+```java
+CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
+    // Simulate a background task
+    Thread.sleep(1000);
+    System.out.println("Email sent successfully!");
+});
+
+// Since there is no result, you usually chain with thenRun
+future.thenRun(() -> System.out.println("All background tasks finished."));
+```
+
+---
+
+### Key Comparison Table
+
+| Feature | `supplyAsync()` | `runAsync()` |
+| :--- | :--- | :--- |
+| **Input Argument** | `Supplier<U>` (takes nothing, returns U) | `Runnable` (takes nothing, returns nothing) |
+| **Future Result** | `CompletableFuture<U>` | `CompletableFuture<Void>` |
+| **Purpose** | To fetch or compute a value | To run a side-effect/background task |
+| **Typical Chaining** | `.thenApply()`, `.thenCompose()` | `.thenRun()`, `.thenAccept()` |
+
+---
+
+### Common Features (Important for Experienced Devs)
+1.  **Thread Pool:** Both methods, by default, use the **`ForkJoinPool.commonPool()`** if no executor is provided.
+2.  **Custom Executor:** Both have an overloaded version that accepts an `Executor`.
+    *   *Tip:* In production Spring Boot apps, you should **always** pass a custom `ThreadPoolTaskExecutor` to avoid saturating the common pool, which is shared by all CompletableFutures and Parallel Streams in the JVM.
+    ```java
+    // Example with custom executor
+    CompletableFuture.supplyAsync(() -> fetch(), myCustomExecutor);
+    ```
+3.  **Exception Handling:** Both can handle exceptions using `.exceptionally()` or `.handle()`. Even though `runAsync` returns `Void`, it can still throw an exception that prevents subsequent stages from running.
+
+### Which one to choose?
+*   Need to return a `User` object? **`supplyAsync`**
+*   Need to send a "Welcome" email in the background? **`runAsync`**
+***
 4.  How do you prevent a **Deadlock** in a multi-threaded application?
 5.  Explain the **Java Memory Model (JMM)** and the significance of the `volatile` keyword.
 6.  How does `ThreadLocal` work, and what are its memory leak risks?
