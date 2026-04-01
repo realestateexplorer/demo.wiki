@@ -59,6 +59,58 @@ Developed by Red Hat, Shenandoah is very similar to ZGC in its goals but uses a 
 **The Trade-off:** With ZGC and Shenandoah, you are essentially "trading CPU for Latency." Because the GC is doing work (moving objects) at the same time as your application, your overall application throughput might drop by 5-15% compared to G1, but you will never see a "long freeze."
 ***
 2.  Explain the internal working of **HashMap** in Java 8+ (handling collisions with balanced trees).
+In Java 8, the `HashMap` underwent a significant internal upgrade to address a specific vulnerability: **Hash DoS attacks** (where many keys result in the same hash code, slowing performance to $O(n)$). 
+
+Here is the step-by-step internal breakdown for Java 8+.
+
+---
+
+### 1. The Core Structure
+A `HashMap` is an array of **Buckets** (the internal table). Each bucket is essentially the head of a data structure that stores entries.
+*   **Java 7:** Buckets only used **Linked Lists**. Performance was $O(n)$ in the worst-case collision scenario.
+*   **Java 8+:** Buckets start as **Linked Lists** but can transform into **Balanced Red-Black Trees** if a collision threshold is met.
+
+### 2. The Hashing Mechanism
+When you call `put(key, value)`:
+1.  **Hash Calculation:** Java calls `key.hashCode()`. 
+2.  **The "Spread" Function:** To ensure bits from the higher part of the hash influence the lower part (reducing collisions), Java performs:
+    `hash = (h = key.hashCode()) ^ (h >>> 16)`
+3.  **Index Calculation:** The bucket index is determined by:
+    `index = (n - 1) & hash` (where `n` is the current array capacity).
+
+### 3. Collision Handling & Treeification
+If two different keys result in the same index, a collision occurs.
+
+#### Phase A: Linked List (The Default)
+The entry is added to a Linked List in that bucket. Search time is **$O(k)$**, where $k$ is the number of elements in that bucket.
+
+#### Phase B: Treeification (The Upgrade)
+If the number of elements in a single bucket exceeds a specific threshold, the Linked List is converted into a **Red-Black Tree**. This is governed by three constants:
+*   **`TREEIFY_THRESHOLD` (8):** When a bucket reaches 8 nodes, it is a candidate for treeification.
+*   **`MIN_TREEIFY_CAPACITY` (64):** Even if a bucket has 8 nodes, Java will **not** treeify unless the total number of buckets in the HashMap is at least 64. If the map is smaller, it will simply **resize** (expand the array) instead.
+*   **`UNTREEIFY_THRESHOLD` (6):** During a resize or removal, if a tree's size drops to 6, it is converted back into a Linked List to save memory.
+
+### 4. Why Red-Black Trees?
+*   **Worst-case Performance:** In a Linked List, the worst case is $O(n)$. In a Red-Black Tree (a balanced binary search tree), the worst case is **$O(\log n)$**.
+*   **Memory Trade-off:** `TreeNode` objects take up roughly twice the space of regular `Node` objects. This is why Java doesn't start with trees and only converts when the "cost" of the search outweighs the "cost" of the memory.
+
+### 5. Resizing and the "High-Low" Bit Optimization
+When the total number of elements exceeds the `Load Factor` (default 0.75), the `HashMap` doubles its capacity. 
+
+In Java 7, every element had to be re-hashed and re-indexed. 
+In Java 8, a clever trick is used:
+*   Because the capacity doubles (power of 2), a node either **stays at the same index** or **moves to `oldIndex + oldCapacity`**.
+*   This is determined by checking a single bit: `(hash & oldCapacity) == 0`.
+*   This avoids expensive re-calculations and keeps the redistribution efficient.
+
+---
+
+### Summary for the Interviewer
+"In Java 8, `HashMap` manages collisions by using a Linked List. However, once a bucket exceeds 8 entries and the total map capacity is at least 64, that bucket is 'treeified' into a Red-Black Tree. This improves the worst-case lookup time from $O(n)$ to $O(\log n)$. When the bucket size shrinks back to 6, it is converted back to a Linked List to conserve memory."
+
+**Follow-up Question to expect:** *"What happens if the keys in a tree-based bucket do not implement `Comparable`?"*
+**Answer:** *Java uses the class name and identity hash code of the keys as a tie-breaker to maintain the order required for the Red-Black Tree.*
+***
 3.  What is the difference between `CompletableFuture.supplyAsync()` and `runAsync()`?
 4.  How do you prevent a **Deadlock** in a multi-threaded application?
 5.  Explain the **Java Memory Model (JMM)** and the significance of the `volatile` keyword.
