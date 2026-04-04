@@ -1,3 +1,313 @@
+Angular has evolved significantly recently. This guide covers fundamental and modern (Angular 17/18+) concepts using **Standalone Components**, the new **Control Flow**, and **Signals**.
+
+---
+
+### 1. Standalone Components
+The building block of Angular. Modern Angular apps no longer strictly require `NgModules`.
+
+```typescript
+import { Component } from '@angular/core';
+
+@Component({
+  selector: 'app-hello',
+  standalone: true,
+  template: `<h1>Hello {{ name }}!</h1>`,
+})
+export class HelloComponent {
+  name = 'Angular';
+}
+```
+
+---
+
+### 2. Data Binding
+How data flows between the TypeScript class and the HTML template.
+
+```typescript
+@Component({
+  standalone: true,
+  template: `
+    <!-- Interpolation -->
+    <p>{{ title }}</p>
+
+    <!-- Property Binding -->
+    <img [src]="logoUrl" />
+
+    <!-- Event Binding -->
+    <button (click)="save()">Save</button>
+
+    <!-- Two-way Binding (requires import FormsModule) -->
+    <input [(ngModel)]="username" />
+  `
+})
+export class BindingComponent {
+  title = 'Data Binding';
+  logoUrl = 'logo.png';
+  username = '';
+  save() { alert('Saved!'); }
+}
+```
+
+---
+
+### 3. New Control Flow (Angular 17+)
+Replacing `*ngIf` and `*ngFor` with a more performant, cleaner syntax.
+
+```typescript
+@Component({
+  standalone: true,
+  template: `
+    @if (isLoggedIn) {
+      <button>Logout</button>
+    } @else {
+      <button>Login</button>
+    }
+
+    <ul>
+      @for (item of items; track item.id) {
+        <li>{{ item.name }}</li>
+      } @empty {
+        <li>No items found</li>
+      }
+    </ul>
+  `
+})
+export class FlowComponent {
+  isLoggedIn = true;
+  items = [{ id: 1, name: 'Angular' }, { id: 2, name: 'Signals' }];
+}
+```
+
+---
+
+### 4. Signals (Modern State Management)
+The new way to manage reactive state in Angular.
+
+```typescript
+import { Component, signal, computed, effect } from '@angular/core';
+
+@Component({ standalone: true, template: `...` })
+export class CounterComponent {
+  count = signal(0); // Basic Signal
+  doubleCount = computed(() => this.count() * 2); // Derived state
+
+  constructor() {
+    effect(() => console.log(`Count changed: ${this.count()}`));
+  }
+
+  increment() {
+    this.count.update(v => v + 1);
+  }
+}
+```
+
+---
+
+### 5. Component Communication (`@Input` & `@Output`)
+Passing data between parent and child components.
+
+```typescript
+// Child Component
+@Component({ selector: 'app-child', standalone: true, template: `...` })
+export class ChildComponent {
+  @Input() message = ''; 
+  @Output() notify = new EventEmitter<string>();
+
+  sendToParent() { this.notify.emit('Hello Parent!'); }
+}
+
+// Parent Template
+// <app-child [message]="'Hi Child'" (notify)="onNotify($event)"></app-child>
+```
+
+---
+
+### 6. Services & Dependency Injection (DI)
+Services handle business logic and API calls.
+
+```typescript
+import { Injectable } from '@angular/core';
+
+@Injectable({ providedIn: 'root' })
+export class DataService {
+  getData() { return ['Data 1', 'Data 2']; }
+}
+
+// Injecting into a component
+export class MyComponent {
+  private dataService = inject(DataService); // Modern way to inject
+  data = this.dataService.getData();
+}
+```
+
+---
+
+### 7. Directives
+Directives add behavior to elements.
+- **Attribute Directives:** Change appearance (e.g., `ngClass`).
+- **Custom Directives:** 
+
+```typescript
+import { Directive, ElementRef, HostListener } from '@angular/core';
+
+@Directive({
+  selector: '[appHighlight]',
+  standalone: true
+})
+export class HighlightDirective {
+  constructor(private el: ElementRef) {}
+
+  @HostListener('mouseenter') onMouseEnter() {
+    this.el.nativeElement.style.backgroundColor = 'yellow';
+  }
+}
+```
+
+---
+
+### 8. Pipes
+Transform data in the template.
+
+```typescript
+import { Pipe, PipeTransform } from '@angular/core';
+
+// Usage: {{ birthday | date:'shortDate' }} (Built-in)
+// Usage: {{ 'hello' | reverse }} (Custom)
+
+@Pipe({ name: 'reverse', standalone: true })
+export class ReversePipe implements PipeTransform {
+  transform(value: string): string {
+    return value.split('').reverse().join('');
+  }
+}
+```
+
+---
+
+### 9. Reactive Forms
+The preferred way to handle complex form validation.
+
+```typescript
+import { ReactiveFormsModule, FormGroup, FormControl, Validators } from '@angular/forms';
+
+@Component({
+  standalone: true,
+  imports: [ReactiveFormsModule],
+  template: `
+    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
+      <input formControlName="email" />
+      <button [disabled]="loginForm.invalid">Submit</button>
+    </form>
+  `
+})
+export class FormComponent {
+  loginForm = new FormGroup({
+    email: new FormControl('', [Validators.required, Validators.email])
+  });
+
+  onSubmit() { console.log(this.loginForm.value); }
+}
+```
+
+---
+
+### 10. HTTP Client
+Making API calls using Observables.
+
+```typescript
+import { HttpClient } from '@angular/common/http';
+
+@Injectable({ providedIn: 'root' })
+export class ApiService {
+  private http = inject(HttpClient);
+
+  getUsers() {
+    return this.http.get('https://jsonplaceholder.typicode.com/users');
+  }
+}
+```
+
+---
+
+### 11. Routing
+Navigating between different components/views.
+
+```typescript
+import { Routes } from '@angular/router';
+
+export const routes: Routes = [
+  { path: 'home', component: HomeComponent },
+  { path: 'about', component: AboutComponent },
+  { path: '', redirectTo: '/home', pathMatch: 'full' }
+];
+
+// Template logic
+// <nav>
+//   <a routerLink="/home">Home</a>
+//   <a routerLink="/about">About</a>
+// </nav>
+// <router-outlet></router-outlet>
+```
+
+---
+
+### 12. Lifecycle Hooks
+Functions that execute at specific moments in a component's life.
+
+```typescript
+export class LifeCycleComponent implements OnInit, OnDestroy {
+  ngOnInit() {
+    console.log('Component initialized');
+  }
+
+  ngOnDestroy() {
+    console.log('Component about to be destroyed');
+  }
+}
+```
+
+---
+
+### 13. Content Projection (`ng-content`)
+Passing HTML content from a parent to a child.
+
+```typescript
+// Child
+@Component({
+  selector: 'app-card',
+  template: `
+    <div class="card">
+      <ng-content></ng-content>
+    </div>
+  `
+})
+export class CardComponent {}
+
+// Parent Usage
+// <app-card>
+//    <p>This goes inside the card!</p>
+// </app-card>
+```
+
+---
+
+### 14. Deferrable Views (`@defer`)
+The latest feature for lazy loading parts of a template to improve performance.
+
+```typescript
+@Component({
+  standalone: true,
+  template: `
+    @defer (on viewport) {
+      <heavy-component />
+    } @placeholder {
+      <p>Loading... (will load when visible in scroll)</p>
+    }
+  `
+})
+export class DeferComponent {}
+```
+***
 This is a comprehensive guide featuring 50 Angular components (using modern **Angular 17/18/19+** syntax, including Signals and the new Control Flow).
 
 Since providing 50 full separate files would be massive, I have categorized them by feature with concise code snippets and explanations.
