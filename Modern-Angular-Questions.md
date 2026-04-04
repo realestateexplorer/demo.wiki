@@ -1,3 +1,222 @@
+This is a comprehensive guide featuring 50 Angular components (using modern **Angular 17/18/19+** syntax, including Signals and the new Control Flow).
+
+Since providing 50 full separate files would be massive, I have categorized them by feature with concise code snippets and explanations.
+
+---
+
+### Phase 1: Data Binding & Directives
+1.  **InterpolationComponent**: Shows `{{ title }}` to display class properties in HTML.
+2.  **PropertyBindingComponent**: Uses `[disabled]="isBtnDisabled"` to bind DOM properties.
+3.  **EventBindingComponent**: Uses `(click)="handler()"` to respond to user input.
+4.  **TwoWayBindingComponent**: Uses `[(ngModel)]` for bi-directional data flow.
+5.  **AttributeBindingComponent**: Uses `[attr.aria-label]="label"` for attributes that aren't DOM properties.
+6.  **ClassBindingComponent**: Uses `[class.active]="isActive"` to toggle CSS classes.
+7.  **StyleBindingComponent**: Uses `[style.color]="userColor"` for dynamic inline styling.
+8.  **NgIfComponent (Legacy)**: Shows conditional rendering using the `*ngIf` structural directive.
+9.  **NgForComponent (Legacy)**: Shows list rendering using `*ngFor="let item of list"`.
+10. **NgSwitchComponent (Legacy)**: Shows conditional switching logic between multiple elements.
+
+---
+
+### Phase 2: Modern Control Flow (Angular 17+)
+11. **AtIfComponent**: Uses `@if (condition) { ... } @else { ... }`.
+12. **AtForComponent**: Uses `@for (item of items; track item.id) { ... }` (more performant than `ngFor`).
+13. **AtEmptyComponent**: Uses the `@empty` block within a `@for` loop to show fallback content.
+14. **AtSwitchComponent**: Uses `@switch (status) { @case ('A') { ... } }`.
+
+---
+
+### Phase 3: Signals (The Future of Angular)
+15. **SignalBasicComponent**: Uses `signal(0)` for fine-grained reactivity.
+16. **ComputedSignalComponent**: Uses `computed(() => signalA() + signalB())` for derived state.
+17. **SignalEffectComponent**: Uses `effect(() => ...)` to run side effects when signals change.
+18. **SignalInputComponent**: Uses the new `input<string>()` (Signal-based inputs).
+19. **SignalModelBindingComponent**: Uses `model()` for two-way signal communication between parent and child.
+20. **SignalRequiredInputComponent**: Uses `input.required<number>()` to enforce input presence.
+
+---
+
+### Phase 4: Component Communication
+21. **InputDecoratorComponent**: Uses traditional `@Input()` to receive data.
+22. **OutputDecoratorComponent**: Uses `@Output() notify = new EventEmitter()` to send data up.
+23. **ViewChildComponent**: Uses `@ViewChild('myRef')` to access a child element or component.
+24. **ViewChildrenComponent**: Uses `@ViewChildren` to query multiple child elements.
+25. **ContentProjectionComponent**: Uses `<ng-content></ng-content>` to create wrapper components (slots).
+26. **MultiSlotProjectionComponent**: Uses `<ng-content select="[header]"></ng-content>` for named slots.
+
+---
+
+### Phase 5: Lifecycle Hooks
+27. **OnInitComponent**: Uses `ngOnInit` for initial data fetching.
+28. **OnChangesComponent**: Uses `ngOnChanges` to detect changes in `@Input` properties.
+29. **OnDestroyComponent**: Uses `ngOnDestroy` to clean up subscriptions and timers.
+30. **AfterViewInitComponent**: Runs after the component's view has been initialized.
+31. **AfterContentInitComponent**: Runs after external content is projected into the component.
+
+---
+
+### Phase 6: Forms (Reactive & Template-driven)
+32. **TemplateFormComponent**: Simple form handling using `#form="ngForm"`.
+33. **ReactiveFormComponent**: Uses `FormControl` and `FormGroup` for robust logic.
+34. **FormBuilderComponent**: Uses the `FormBuilder` service for cleaner reactive form syntax.
+35. **FormArrayComponent**: Dynamically adds/removes form fields using `FormArray`.
+36. **CustomValidatorComponent**: Implements a custom function to validate form input.
+37. **AsyncValidatorComponent**: Validates form fields against a backend (e.g., "Username taken").
+38. **ValueChangesComponent**: Subscribes to `form.valueChanges` to react to typing in real-time.
+
+---
+
+### Phase 7: Pipes
+39. **BuiltInPipesComponent**: Demonstrates `date`, `currency`, `uppercase`, and `json`.
+40. **AsyncPipeComponent**: Subscribes to an Observable or Promise directly in the template.
+41. **CustomPipeComponent**: A custom `SquarePipe` that transforms numbers.
+42. **PurePipeComponent**: Demonstrates performance optimization using pure pipes.
+
+---
+
+### Phase 8: Dependency Injection & Services
+43. **SimpleServiceComponent**: Injects a service via constructor or `inject()`.
+44. **GlobalStateComponent**: Uses a service to share a Signal across multiple components.
+45. **FactoryProviderComponent**: Demonstrates providing a service using a factory function.
+46. **ExistingProviderComponent**: Uses `useExisting` to alias one service to another.
+
+---
+
+### Phase 9: Advanced Features
+47. **DeferrableViewsComponent**: Uses `@defer` to lazy-load a component only when it enters the viewport.
+48. **HostListenerComponent**: Uses `@HostListener('window:resize')` to listen to global events.
+49. **HostBindingComponent**: Uses `@HostBinding('class.valid')` to set classes on the component's own tag.
+50. **DynamicComponentComponent**: Uses `ngComponentOutlet` to render components dynamically at runtime.
+
+---
+
+### Code Examples for Key Features
+
+Here are five specific implementations representing the most important concepts:
+
+#### 1. Modern Signal State (The New Standard)
+```typescript
+import { Component, signal, computed, effect } from '@angular/core';
+
+@Component({
+  standalone: true,
+  selector: 'app-counter',
+  template: `
+    <button (click)="increment()">Count: {{ count() }}</button>
+    <p>Double: {{ doubleCount() }}</p>
+  `
+})
+export class CounterComponent {
+  count = signal(0); // Writable signal
+  doubleCount = computed(() => this.count() * 2); // Derived state
+
+  constructor() {
+    effect(() => console.log(`The count is now: ${this.count()}`));
+  }
+
+  increment() {
+    this.count.update(v => v + 1);
+  }
+}
+```
+
+#### 2. Modern Control Flow (Angular 17+)
+```typescript
+@Component({
+  standalone: true,
+  selector: 'app-user-list',
+  template: `
+    @if (isAdmin) {
+      <p>Welcome, Admin!</p>
+    }
+
+    <ul>
+      @for (user of users; track user.id) {
+        <li>{{ user.name }}</li>
+      } @empty {
+        <li>No users found.</li>
+      }
+    </ul>
+  `
+})
+export class UserListComponent {
+  isAdmin = true;
+  users = [{ id: 1, name: 'Alice' }, { id: 2, name: 'Bob' }];
+}
+```
+
+#### 3. Deferrable Views (Performance)
+```typescript
+@Component({
+  standalone: true,
+  selector: 'app-heavy-page',
+  template: `
+    <h1>My Page</h1>
+    
+    @defer (on viewport) {
+      <app-heavy-chart />
+    } @placeholder {
+      <p>Chart will load when you scroll down...</p>
+    } @loading {
+      <p>Loading Chart...</p>
+    }
+  `,
+  imports: [HeavyChartComponent]
+})
+export class HeavyPageComponent {}
+```
+
+#### 4. Reactive Forms with Signals
+```typescript
+import { Component } from '@angular/core';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+
+@Component({
+  standalone: true,
+  imports: [ReactiveFormsModule],
+  template: `
+    <input [formControl]="email" placeholder="Enter email">
+    @if (email.invalid && email.touched) {
+      <span>Invalid Email</span>
+    }
+    <button [disabled]="email.invalid">Submit</button>
+  `
+})
+export class EmailFormComponent {
+  email = new FormControl('', [Validators.required, Validators.email]);
+}
+```
+
+#### 5. Component Communication (Signal-based)
+```typescript
+// Child Component
+@Component({
+  selector: 'app-child',
+  template: `<p>Value: {{ data() }}</p>`
+})
+export class ChildComponent {
+  data = input.required<string>(); // Signal-based input
+}
+
+// Parent Component
+@Component({
+  imports: [ChildComponent],
+  template: `<app-child [data]="'Hello Angular!'" />`
+})
+export class ParentComponent {}
+```
+
+---
+
+### Summary of what you've learned:
+1.  **Directives & Binding**: How to move data between Logic and View.
+2.  **Control Flow**: How to handle loops and conditionals efficiently.
+3.  **Signals**: How to manage state with high performance.
+4.  **Forms**: How to handle user input safely.
+5.  **Performance**: How to use `@defer` and `track` for smooth apps.
+6.  **Lifecycle**: How to hook into the creation and destruction of components.
+7.  **Communication**: How to build a tree of components that talk to each other.
+***
 This set of 50 interview questions and answers is designed for **Modern Angular (v17/v18+)** roles. Each answer consists of two paragraphs: the first explains the technical definition or "how-to," while the second focuses on the architectural "why," performance implications, or best practices.
 
 ---
