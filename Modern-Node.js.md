@@ -178,3 +178,151 @@ const response = await fetch('http://localhost:3000');
 const data = await response.json();
 console.log(data);
 ```
+***
+Express.js is the standard web framework for Node.js. It provides a thin layer of fundamental web application features without obscuring the Node.js features you know and love.
+
+---
+
+### 1. The Application Instance
+The application instance is the main object created by the Express module. It represents your web application and is used to configure settings, define routes, and integrate middleware. It is essentially a wrapper around Node's built-in HTTP server that provides a more intuitive API.
+
+Once created, this object acts as the central hub of your logic. You use it to tell the server which port to listen on and how to react when a request hits the server. It is the "brain" of the Express environment.
+
+```javascript
+import express from 'express';
+
+const app = express();
+const port = 3000;
+
+app.listen(port, () => {
+  console.log(`Server running at http://localhost:${port}`);
+});
+```
+
+---
+
+### 2. Middleware
+Middleware is the core philosophy of Express. It refers to functions that execute during the Request-Response cycle. These functions have access to the Request object (`req`), the Response object (`res`), and the `next` function. When a middleware finishes its task, it must call `next()` to pass control to the subsequent function, or the request will hang.
+
+Middleware is used for cross-cutting concerns like logging, authentication, and data parsing. Because Express executes middleware in the order they are defined, you can create a "pipeline" where a request is checked for security, then logged, then parsed, and finally handled by a route.
+
+```javascript
+// A simple logging middleware
+app.use((req, res, next) => {
+  console.log(`${req.method} request to ${req.url}`);
+  next(); // Move to the next middleware or route
+});
+```
+
+---
+
+### 3. Routing
+Routing determines how an application responds to a client request for a specific endpoint (a URI/path) and a specific HTTP method (GET, POST, PUT, DELETE). Routes allow you to map URLs to specific functions that contain the business logic for that resource.
+
+Express makes routing highly readable. You define a method on the `app` object corresponding to the HTTP verb, providing the path and a callback function. This allows developers to build RESTful APIs where the URL structure clearly represents the data being accessed.
+
+```javascript
+app.get('/users', (req, res) => {
+  res.send('Get all users');
+});
+
+app.post('/users', (req, res) => {
+  res.send('Create a new user');
+});
+```
+
+---
+
+### 4. The Request (`req`) and Response (`res`) Objects
+The `req` object represents the HTTP request and contains properties for the query string, parameters, body, and HTTP headers. The `res` object represents the HTTP response that an Express app sends when it gets an HTTP request.
+
+You use `req` to understand what the user wants (e.g., searching for a specific ID) and `res` to send back the data or a status code. Methods like `res.json()` or `res.sendStatus()` are used to terminate the request-response cycle and send data back to the client in the correct format.
+
+```javascript
+app.get('/search', (req, res) => {
+  const query = req.query.q; // Accessing query parameters
+  res.json({ message: `You searched for: ${query}` });
+});
+```
+
+---
+
+### 5. Route Parameters
+Route parameters are named URL segments used to capture values at specific positions in the URL. They are denoted by a colon (e.g., `:id`). Captured values are populated in the `req.params` object, allowing you to create dynamic routes for specific resources.
+
+This is essential for building resource-specific pages. Instead of creating a unique route for every user in a database, you create one route with a parameter, allowing your code to fetch the correct data based on the ID provided in the URL.
+
+```javascript
+// URL: /users/42
+app.get('/users/:id', (req, res) => {
+  const userId = req.params.id;
+  res.send(`User ID requested: ${userId}`);
+});
+```
+
+---
+
+### 6. Built-in Middleware (Body Parsing)
+In modern Express (4.16.0+), the framework includes built-in middleware to parse incoming request bodies. `express.json()` parses incoming requests with JSON payloads, and `express.urlencoded()` parses incoming requests with URL-encoded payloads (typically from HTML forms).
+
+Without this middleware, the `req.body` property would be `undefined`. By "using" these functions at the top of your application, you ensure that any data sent via a POST or PUT request is automatically converted into a JavaScript object for easy manipulation.
+
+```javascript
+app.use(express.json()); // Essential for API servers
+
+app.post('/data', (req, res) => {
+  console.log(req.body); // Now contains the parsed JSON
+  res.status(201).send('Data received');
+});
+```
+
+---
+
+### 7. Express Router (Modular Routing)
+The `express.Router` class allows you to create modular, mountable route handlers. As an application grows, putting every route in the main file becomes unmanageable. A Router instance is a "mini-application" capable only of performing middleware and routing functions.
+
+By separating routes into different files (e.g., `userRoutes.js`, `productRoutes.js`), you can maintain a clean project structure. You define the routes on the router and then "mount" that router in the main application file using `app.use()`.
+
+```javascript
+// routes/user.js
+const router = express.Router();
+router.get('/profile', (req, res) => res.send('User Profile'));
+export default router;
+
+// main.js
+import userRouter from './routes/user.js';
+app.use('/users', userRouter); // Prefixes all routes with /users
+```
+
+---
+
+### 8. Static Files
+To serve static assets such as images, CSS files, and JavaScript files, Express provides the `express.static` built-in middleware function. This allows you to define a folder (usually named `public` or `dist`) where files can be accessed directly via their filename in the URL.
+
+This is crucial for full-stack applications or simple websites. Instead of writing a route for every image or stylesheet, you simply point Express to a directory, and it handles the streaming and MIME types for those files automatically.
+
+```javascript
+// Files in 'public' folder are now accessible via URL
+// If public/style.css exists, visit http://localhost:3000/style.css
+app.use(express.static('public'));
+```
+
+---
+
+### 9. Error Handling Middleware
+Error-handling middleware functions are defined in the same way as other middleware, but they have four arguments instead of three: `(err, req, res, next)`. This specific signature tells Express that this function is dedicated to catching and handling errors that occur in previous middleware or routes.
+
+By placing this middleware at the very end of your app, you create a "catch-all" safety net. Whenever a route encounters an error (like a database failure), it can call `next(error)`, and Express will skip all other middleware to run your centralized error handler, returning a consistent error response to the user.
+
+```javascript
+app.get('/broken', (req, res, next) => {
+  next(new Error('Something went wrong!'));
+});
+
+// Final error handler
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+  res.status(500).json({ error: err.message });
+});
+```
+***
