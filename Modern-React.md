@@ -36,6 +36,136 @@ When the AI generates your answers, make sure it covers these specific modern Re
 If you want to practice "Behavioral + Technical," add this to your prompt:
 *"Include 3 common behavioral questions for React developers, such as 'How do you decide between a library and a custom-built solution?' or 'How do you handle a large, legacy class-component codebase?'"*
 ***
+Act as a Senior Frontend Engineer and Technical Interviewer. Provide a list of the 20 most common React interview questions ranging from beginner to advanced. Use modern React (v18/19) best practices, including Hooks and Functional Components. Structure the answers into categories: Core Reconciliation & JSX, Hooks Mastery, State Management (Context/Redux/Zustand), and Performance Optimization (Memoization/Concurrent Mode). For each answer, provide a concise explanation, a high-quality code snippet, and highlight 'gotchas' or common traps interviewers use to test deep understanding. Include 3 common behavioral questions for React developers, such as 'How do you decide between a library and a custom-built solution?' or 'How do you handle a large, legacy class-component codebase?'
+***
+This is a comprehensive guide to modern React (v18/19) interview preparation. As an interviewer, I look for candidates who understand that React is not just a library, but a **runtime** that manages state and UI synchronization.
+
+---
+
+### Phase 1: Core Reconciliation & JSX
+
+**1. What is the Virtual DOM and the Reconciliation process?**
+*   **Answer:** The Virtual DOM is a lightweight copy of the real DOM in memory. When state changes, React creates a new Virtual DOM tree, compares it with the previous one (Diffing), and calculates the minimum number of changes needed to update the real DOM (Reconciliation).
+*   **Gotcha:** Interviewers often ask, "Is the Virtual DOM faster than the real DOM?" **Trap:** No. The Virtual DOM adds overhead. It is *efficient* because it batches updates and minimizes expensive DOM manipulations, but it’s not inherently "faster" than a direct, optimized DOM update.
+
+**2. Why do we need `key` props in lists, and why is `index` a bad choice?**
+*   **Answer:** Keys help React identify which items have changed, been added, or removed. Using an index as a key is dangerous because if the list is reordered, React will map the state of the old index to the new item at that index, causing UI bugs.
+*   **Code:**
+    ```javascript
+    // Bad: index as key
+    {items.map((item, index) => <li key={index}>{item.text}</li>)}
+    // Good: unique ID
+    {items.map((item) => <li key={item.id}>{item.text}</li>)}
+    ```
+
+**3. What is the difference between a React Component and a React Element?**
+*   **Answer:** A React **Element** is a plain object describing what you want to see on the screen (the output of `JSX`). A **Component** is a function or class that returns React Elements.
+*   **Gotcha:** An interviewer might ask what `console.log(<MyComponent />)` returns. **Trap:** It returns an *object* (the element), not the rendered HTML.
+
+**4. Explain the "Rules of Hooks."**
+*   **Answer:** Hooks must be called at the **Top Level** (not inside loops or conditions) and only from **React Functions** (components or custom hooks). This ensures React preserves hook state between renders correctly based on call order.
+
+**5. What are Fragments and why use them?**
+*   **Answer:** Fragments (`<>...</>`) allow you to group list children without adding extra nodes to the DOM, keeping the HTML semantic and clean.
+
+---
+
+### Phase 2: Hooks Mastery
+
+**6. How does `useEffect` differ from the class lifecycle methods?**
+*   **Answer:** Unlike `componentDidMount`, `useEffect` is for **synchronization**, not lifecycle. It synchronizes the component state with an external system (API, DOM, etc.).
+*   **Gotcha:** "How do you run code only once?" **Trap:** An empty dependency array `[]`. But be careful: in Strict Mode (development), React will intentionally run effects twice to help you find missing cleanup functions.
+
+**7. Explain the "Stale Closure" problem in `useEffect`.**
+*   **Answer:** If a `useEffect` captures a variable from a render but doesn't include it in the dependency array, it will "remember" the value from that specific render, even if the value changes later.
+*   **Code:**
+    ```javascript
+    useEffect(() => {
+      const timer = setInterval(() => {
+        console.log(count); // If count isn't in deps, this always logs 0
+      }, 1000);
+      return () => clearInterval(timer);
+    }, []); // MISSING DEPS TRAP
+    ```
+
+**8. What is `useRef` and when should you use it?**
+*   **Answer:** `useRef` returns a mutable object that persists for the lifetime of the component. Use it for: 1. Accessing DOM nodes. 2. Storing values that *don't* trigger a re-render when changed.
+*   **Gotcha:** Updating `ref.current` is synchronous and does **not** trigger a render.
+
+**9. `useLayoutEffect` vs `useEffect`.**
+*   **Answer:** `useEffect` runs asynchronously after the paint. `useLayoutEffect` runs synchronously *after* DOM mutations but *before* the browser paints. Use it only when you need to measure the DOM to prevent visual flickering.
+
+**10. How do you share logic between components?**
+*   **Answer:** Custom Hooks. You extract the logic into a function that starts with `use`, allowing it to call other hooks.
+*   **Code:**
+    ```javascript
+    function useWindowWidth() {
+      const [width, setWidth] = useState(window.innerWidth);
+      useEffect(() => { /* event listener logic */ }, []);
+      return width;
+    }
+    ```
+
+---
+
+### Phase 3: State Management
+
+**11. What is "Lifting State Up"?**
+*   **Answer:** When two components need to share the same changing data, you move the state to their closest common ancestor and pass it down via props.
+
+**12. When should you use Context API vs. a library like Redux or Zustand?**
+*   **Answer:** Use Context for **static/low-frequency** updates (Themes, Auth User). For **high-frequency** updates or complex logic, use Redux or Zustand to avoid re-rendering the entire component tree under the Provider.
+
+**13. How does React 18's Automatic Batching work?**
+*   **Answer:** Previously, React only batched updates inside React events. Now, updates inside promises, setTimeouts, and native event handlers are all batched into a single render for better performance.
+
+**14. What is the difference between `useState` and `useReducer`?**
+*   **Answer:** `useState` is for simple state. `useReducer` is better for complex state objects where the next state depends on the previous one or multiple sub-values.
+
+**15. How do you handle deep nested state updates?**
+*   **Answer:** Never mutate. Use the spread operator or libraries like **Immer**.
+*   **Code:**
+    ```javascript
+    setUser(prev => ({ ...prev, address: { ...prev.address, city: 'London' } }));
+    ```
+
+---
+
+### Phase 4: Performance & Modern Features (v18/v19)
+
+**16. `React.memo` vs `useMemo` vs `useCallback`.**
+*   **Answer:** 
+    *   `React.memo`: Prevents a component from re-rendering if props haven't changed.
+    *   `useMemo`: Memoizes a **value** (result of a calculation).
+    *   `useCallback`: Memoizes a **function instance** (to prevent prop-change triggers in children).
+*   **Gotcha:** Memoizing everything is a **Trap**. It adds memory overhead. Only use it when a component is heavy or referential equality is required for downstream effects.
+
+**17. What is `useTransition`?**
+*   **Answer:** It allows you to mark state updates as "non-urgent." This lets React keep the UI responsive (e.g., typing in an input) while a heavy update (e.g., filtering a long list) happens in the background.
+
+**18. What are React Server Components (RSC)?**
+*   **Answer:** Components that run exclusively on the server. They reduce bundle size because their dependencies stay on the server and they can access the database directly.
+*   **Gotcha:** "Do RSCs replace SSR?" **Trap:** No. SSR generates HTML from client components. RSCs are a new type of component that never hydrates on the client.
+
+**19. What is `useOptimistic` (v19)?**
+*   **Answer:** A hook to show a "final" state while an async action (like a database write) is still pending, making the UI feel faster.
+
+**20. How do you implement Code Splitting?**
+*   **Answer:** Using `React.lazy()` and `Suspense`. This loads component code only when it's needed, reducing the initial bundle size.
+
+---
+
+### Phase 5: Behavioral Questions
+
+**B1. How do you decide between using a library (e.g., React-Hook-Form) vs. building a custom solution?**
+*   **Key points to mention:** Evaluation of "Maintenance Cost" vs. "Bundle Size." If the requirement is standard (e.g., validation, error handling), a library is safer. If the requirement is highly unique and the library is bloated, I build a custom hook.
+
+**B2. How do you handle a large, legacy class-component codebase?**
+*   **Key points to mention:** "Incremental Migration." I don't rewrite everything. I build new features with functional components and hooks. If I have to touch a legacy component for a bug, I evaluate if it's worth refactoring then. I use "Refactor as you go."
+
+**B3. How do you approach a code review where you disagree with a colleague's React pattern?**
+*   **Key points to mention:** I focus on "Readability" and "Performance" rather than personal preference. I ask questions (e.g., "Would this cause a stale closure here?") instead of making demands. I provide links to official docs to back up my suggestions.
+***
 This guide covers the core React concepts updated for **React 18 and 19**.
 
 ---
