@@ -1,3 +1,43 @@
+suggest a prompt for getting common interview questions and answers for MongoDB
+***
+To get the best MongoDB interview preparation, your prompt should focus on **Data Modeling decisions**, the **Aggregation Framework**, and **Performance Tuning**. MongoDB interviews often test whether you know *how* to structure data for a NoSQL environment versus a traditional SQL one.
+
+Here are three prompt options for MongoDB:
+
+### Option 1: The "Architectural & Data Modeling" Focus (Best for overall prep)
+This prompt focuses on the most important part of MongoDB: how you design your collections.
+
+> "Act as a Senior Database Architect and MongoDB Expert. Provide 20 common MongoDB interview questions ranging from intermediate to advanced. Structure them into these categories: **Data Modeling (Embedding vs. Referencing), Indexing Strategies (Compound, TTL, Text), The Aggregation Framework ($match, $group, $lookup), and Scaling (Replication vs. Sharding).** For each, provide a high-quality answer, a code snippet using MongoDB Query Language (MQL), and highlight 'gotchas' like the 16MB document limit and the cost of $lookup."
+
+### Option 2: The "Performance & Query Optimization" Focus (Best for Senior roles)
+Focuses on how to make MongoDB fast in production and how to debug slow queries.
+
+> "I am interviewing for a Lead Backend role that uses MongoDB at scale. Provide 15 advanced questions and answers focusing on: **Query Optimization (using .explain()), Write Concern and Read Preference settings, Multi-document ACID Transactions, and Capped Collections.** Explain the 'gotcha' of 'Index Cardinality' and how a poorly chosen shard key can lead to 'hot partitions.' Include MQL examples for complex aggregation pipelines."
+
+### Option 3: The "MongoDB vs. SQL" Focus (Best for Mid-level/Generalist roles)
+Focuses on the transition from Relational to Document databases.
+
+> "Act as a Technical Interviewer. Provide 10 interview questions and answers for a Mid-level developer moving from SQL to MongoDB. Cover: **BSON vs JSON, why MongoDB is called 'schemaless,' when to use an Array vs a Sub-document, and the basics of Replica Sets.** Explain the 'gotcha' of 'Unbounded Arrays' and how they can lead to performance degradation over time."
+
+---
+
+### Key "MongoDB" Topics you should ensure the AI covers:
+If you want to customize your own prompt, make sure these specific "Red Flag" topics are included:
+
+1.  **The 16MB Limit:** Every developer must know that a single document cannot exceed 16MB.
+2.  **Embedding vs. Referencing:** The "Golden Rule" (favor embedding unless the data grows indefinitely).
+3.  **Aggregation Pipeline Order:** Why you should always put `$match` and `$sort` at the very beginning of a pipeline to utilize indexes.
+4.  **`explain('executionStats')`:** How to tell if a query is doing a `COLLSCAN` (bad) or an `IXSCAN` (good).
+5.  **Atomicity:** MongoDB provides atomicity at the document level (and multi-document transactions since v4.0).
+6.  **Covered Queries:** Queries that can be answered entirely using an index without looking at the document itself.
+7.  **The Oplog:** How replication works under the hood via the Operation Log.
+
+### Pro-Tip for MongoDB Interviews:
+Ask the AI to explain this specific scenario:
+*"Describe the 'One-to-Many' relationship problem. When should I use an array of ObjectIDs vs. putting a ParentID on the child document? Provide a code example for both."*
+
+This is the most common design question in MongoDB interviews and determines if you understand **scalability.**
+***
 This guide covers the core concepts of MongoDB, the leading NoSQL database. Each section includes a code example using MongoDB Shell (mongosh) syntax and a two-paragraph explanation of the concept.
 
 ---
