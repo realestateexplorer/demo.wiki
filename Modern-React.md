@@ -1,3 +1,41 @@
+To get high-quality React interview preparation, your prompt needs to focus on **React 18/19 features**, the **Hooks mental model**, and **architectural patterns**.
+
+Here are three prompt options based on the level of depth you need:
+
+### Option 1: The "Senior Interviewer" Prompt (Best for general prep)
+This prompt mirrors the Angular one you just used, ensuring a balanced mix of theory and code.
+
+> "Act as a Senior Frontend Engineer and Technical Interviewer. Provide a list of the 20 most common React interview questions ranging from beginner to advanced. Use modern React (v18/19) best practices, including Hooks and Functional Components. Structure the answers into categories: **Core Reconciliation & JSX, Hooks Mastery, State Management (Context/Redux/Zustand), and Performance Optimization (Memoization/Concurrent Mode).** For each answer, provide a concise explanation, a high-quality code snippet, and highlight 'gotchas' or common traps interviewers use to test deep understanding."
+
+### Option 2: The "Modern React & Server Components" Prompt (Best for Next.js/Senior roles)
+If you are applying for roles using **Next.js** or the latest React features, use this:
+
+> "I am interviewing for a Senior React role that heavily uses React 18/19 and Next.js. Provide 15 advanced questions and answers focusing on: **React Server Components (RSC) vs. Client Components, the 'use' hook, Actions, useOptimistic, Suspense for Data Fetching, and Hydration errors.** Explain the architectural shift from 'Client-side only' to 'Server-first' React. Include 'gotchas' regarding the transition from traditional useEffect data fetching to Server Components."
+
+### Option 3: The "Deep Dive & Performance" Prompt (Best for technical deep-dives)
+Use this if you want to be tested on how React works under the hood (Fiber, Rendering).
+
+> "Act as a React performance expert. Provide 10 interview questions and answers that focus on **React Fiber, the Reconciliation process, the difference between 'rendering' and 'painting,' and common performance bottlenecks.** Include detailed explanations on when to use (and when NOT to use) `useMemo`, `useCallback`, and `React.memo`. Highlight the 'trap' where developers over-optimize and actually hurt performance."
+
+---
+
+### Key "React" Topics you should check for:
+When the AI generates your answers, make sure it covers these specific modern React nuances:
+
+1.  **Reconciliation (The Diffing Algorithm):** How React updates the DOM efficiently.
+2.  **`useEffect` Lifecycle:** The "trap" of missing dependencies or not using cleanup functions.
+3.  **State Batching:** How React 18 batches multiple updates into one render.
+4.  **`useMemo` vs `useCallback`:** The cost of memoization vs. the cost of re-rendering.
+5.  **Context API vs. Redux/Zustand:** When to use built-in state vs. external libraries.
+6.  **Ref Management:** Using `useImperativeHandle` and `forwardRef`.
+7.  **Closure Traps:** Why a state value might be "stale" inside a `setTimeout` or `useEffect`.
+8.  **Server Components:** The distinction that Server Components *never* re-render on the client.
+9.  **Concurrent React:** What `useTransition` and `useDeferredValue` actually do.
+
+### Pro-Tip:
+If you want to practice "Behavioral + Technical," add this to your prompt:
+*"Include 3 common behavioral questions for React developers, such as 'How do you decide between a library and a custom-built solution?' or 'How do you handle a large, legacy class-component codebase?'"*
+***
 This guide covers the core React concepts updated for **React 18 and 19**.
 
 ---
