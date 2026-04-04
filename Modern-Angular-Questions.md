@@ -1,3 +1,37 @@
+To get the best results, you should tailor your prompt based on the **seniority level** of the role and the **specific version** of Angular (since recent versions like Angular 17 and 18 introduced major changes like Signals and New Control Flow).
+
+Here are a few prompt options depending on your needs:
+
+### Option 1: The "Comprehensive Prep" (Best for overall study)
+> "Act as a Senior Angular Developer and Technical Interviewer. Provide a list of the 20 most common interview questions ranging from beginner to advanced levels. For each question, provide a concise, high-quality answer, and where applicable, include a short code snippet using modern Angular syntax (v17+). Structure the questions into categories: Core Concepts, RxJS & State Management, Performance Optimization, and Testing."
+
+### Option 2: The "Modern Angular" Focus (Best for v17/v18 features)
+> "I am interviewing for a role that requires deep knowledge of modern Angular. Please provide 10 challenging interview questions and answers specifically focusing on recent updates. Include topics like Signals, Standalone Components, the new built-in Control Flow (@if, @for), Deferrable Views, and the transition away from NgModules."
+
+### Option 3: The "Senior Architect" Focus (Best for high-level roles)
+> "Act as a lead architect. Provide 10 advanced Angular interview questions that focus on architectural patterns, performance tuning (Change Detection strategies), security (XSS/CSRF in Angular), Micro-frontends, and complex RxJS patterns. For each answer, explain the 'why' behind the solution, not just the 'how'."
+
+### Option 4: The "Mock Interviewer" (Best for active practice)
+> "I want you to act as an interviewer for a Mid-level Angular Developer position. Ask me one question at a time. After I answer, provide me with constructive feedback on my response, give me the 'ideal' answer for that question, and then proceed to the next question. Start with a question about the Angular Component Lifecycle."
+
+---
+
+### Key Topics you should ensure the AI covers:
+If you want to customize these prompts further, make sure you ask it to include these specific "hot topics":
+
+1.  **Signals:** How they differ from Observables and how they improve change detection.
+2.  **RxJS:** The difference between `switchMap`, `mergeMap`, `concatMap`, and `exhaustMap`.
+3.  **Change Detection:** How `OnPush` works and how to trigger it manually.
+4.  **Dependency Injection:** The difference between `providedIn: 'root'` and component-level providers.
+5.  **Interceptors:** How to handle JWT tokens or global error handling.
+6.  **Directives:** The difference between Attribute and Structural directives.
+7.  **Standalone Components:** How to bootstrap an app without `AppModule`.
+8.  **Zone.js:** What it is and the move toward "Zoneless" Angular.
+
+### Pro-Tip for the best results:
+Add this line to any of the prompts above: 
+*"Please highlight common 'gotchas' or traps interviewers set for these questions and how to avoid them."*
+***
 Angular has evolved significantly recently. This guide covers fundamental and modern (Angular 17/18+) concepts using **Standalone Components**, the new **Control Flow**, and **Signals**.
 
 ---
