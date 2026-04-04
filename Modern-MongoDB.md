@@ -38,6 +38,134 @@ Ask the AI to explain this specific scenario:
 
 This is the most common design question in MongoDB interviews and determines if you understand **scalability.**
 ***
+Act as a Senior Database Architect and MongoDB Expert. Provide 20 common MongoDB interview questions ranging from intermediate to advanced. Structure them into these categories: Data Modeling (Embedding vs. Referencing), Indexing Strategies (Compound, TTL, Text), The Aggregation Framework ($match, $group, $lookup), and Scaling (Replication vs. Sharding). For each, provide a high-quality answer, a code snippet using MongoDB Query Language (MQL), and highlight 'gotchas' like the 16MB document limit and the cost of $lookup. Describe the 'One-to-Many' relationship problem. When should I use an array of ObjectIDs vs. putting a ParentID on the child document? Provide a code example for both.
+***
+As a Senior Database Architect, I don't just look for someone who knows the syntax; I look for someone who understands **Data Locality** and **Hardware Limitations**. MongoDB's greatest strength (flexibility) is also its greatest weakness if the schema is poorly designed.
+
+---
+
+### Special Deep Dive: The One-to-Many Relationship
+**The Question:** In a One-to-Many relationship, when should you use an array of ObjectIDs in the parent vs. a ParentID in the child?
+
+*   **Option A: Array of ObjectIDs (Parent-Side Reference)**
+    *   **Use case:** When the "Many" is limited and predictable (e.g., a `User` has 5 `Addresses`).
+    *   **Gotcha:** The **16MB Limit**. If the array grows indefinitely (e.g., a `Post` has 50,000 `Comments`), the document will eventually hit the size limit and crash your application.
+    ```javascript
+    // User Document
+    {
+      _id: ObjectId("123"),
+      name: "Alice",
+      address_ids: [ ObjectId("A1"), ObjectId("A2") ] // Small, bounded
+    }
+    ```
+
+*   **Option B: ParentID (Child-Side Reference)**
+    *   **Use case:** When the "Many" is **unbounded** (e.g., `Logs` for a `Server`). 
+    *   **Advantage:** You can have millions of child documents without ever hitting a limit on the parent.
+    ```javascript
+    // Log Document
+    {
+      _id: ObjectId("L999"),
+      server_id: ObjectId("123"), // Reference back to parent
+      message: "CPU High",
+      timestamp: ISODate()
+    }
+    ```
+
+---
+
+### Category 1: Data Modeling (Embedding vs. Referencing)
+
+**1. What is the "Golden Rule" of MongoDB Data Modeling?**
+*   **Answer:** "Data that is accessed together should be stored together." Favor **Embedding** for one-to-one or one-to-few relationships to avoid `$lookup` (joins), which are computationally expensive.
+*   **Gotcha:** Over-embedding leads to huge documents. If you only need a user's name but you've embedded their last 500 orders, you are wasting RAM and I/O.
+
+**2. How do you enforce a schema in a "schemaless" database?**
+*   **Answer:** Using **JSON Schema Validation**. You define rules at the collection level that reject documents missing required fields or having wrong data types.
+*   **Code:**
+    ```javascript
+    db.createCollection("users", {
+       validator: { $jsonSchema: {
+          bsonType: "object",
+          required: ["email"],
+          properties: { email: { bsonType: "string" } }
+       }}
+    });
+    ```
+
+**3. What are Capped Collections?**
+*   **Answer:** Fixed-size collections that work like a circular queue. Once the size limit is reached, oldest documents are deleted to make room for new ones. Perfect for logging.
+
+**4. How do you handle Many-to-Many relationships?**
+*   **Answer:** Usually via **Two-Way Referencing** (arrays of IDs on both sides) if the data is small, or a separate "Linking Collection" if the data is massive.
+
+**5. What is the impact of the 16MB document limit on application design?**
+*   **Answer:** It forces you to avoid "Unbounded Arrays." If a document grows over time based on user activity, you must move those entries to a separate collection.
+
+---
+
+### Category 2: Indexing Strategies
+
+**6. What is a Compound Index and the ESR Rule?**
+*   **Answer:** An index on multiple fields. The **ESR Rule** stands for **Equality, Sort, Range**. To make an index efficient, your query should follow this order in the index definition.
+*   **Code:** `db.users.createIndex({ status: 1, lastLogin: 1, age: 1 })`
+*   **Gotcha:** Order matters! An index on `{a: 1, b: 1}` cannot efficiently support a query filtering only on `b`.
+
+**7. How does a TTL (Time-To-Live) Index work?**
+*   **Answer:** It automatically removes documents from a collection after a certain amount of time or at a specific clock time.
+*   **Code:** `db.sessions.createIndex({ "createdAt": 1 }, { expireAfterSeconds: 3600 })`
+
+**8. What is a "Covered Query"?**
+*   **Answer:** A query that can be satisfied entirely by an index without ever looking at the actual documents. This is the fastest possible query in MongoDB.
+*   **Gotcha:** You must explicitly project only the indexed fields (and exclude `_id`) for a query to be covered.
+
+**9. What is a Multikey Index?**
+*   **Answer:** An index on a field that contains an array. MongoDB creates an index entry for every element in that array.
+
+**10. COLLSCAN vs. IXSCAN: What do they mean in .explain()?**
+*   **Answer:** `IXSCAN` means the query used an index. `COLLSCAN` means a "Collection Scan" (checked every single document), which is a major performance red flag for large datasets.
+
+---
+
+### Category 3: The Aggregation Framework
+
+**11. Why is the order of stages in a pipeline critical?**
+*   **Answer:** Filtering (`$match`) and Sorting (`$sort`) should happen as early as possible. This reduces the number of documents passed to the next stage and allows the pipeline to use indexes.
+
+**12. Explain the cost of `$lookup`.**
+*   **Answer:** `$lookup` performs a "Left Outer Join." Since MongoDB is not a relational DB, this join happens at the application level within the engine and is not as optimized as a SQL join.
+*   **Gotcha:** Running a `$lookup` on a large collection without an index on the "foreignField" will kill your database performance.
+
+**13. What does `$unwind` do?**
+*   **Answer:** It deconstructs an array field from the input documents to output a document for each element.
+*   **Code:** `{ $unwind: "$items" }`
+
+**14. What is the `$facet` stage used for?**
+*   **Answer:** It allows you to run multiple aggregation pipelines within a single stage on the same set of input documents. Great for creating "Search Filters" (e.g., filtering by price, brand, and rating simultaneously).
+
+**15. Difference between `$out` and `$merge`.**
+*   **Answer:** Both write results to a collection. `$out` replaces the entire collection. `$merge` (v4.2+) allows you to update, upsert, or fail if documents already exist.
+
+---
+
+### Category 4: Scaling (Replication vs. Sharding)
+
+**16. What is the primary purpose of Replication?**
+*   **Answer:** **High Availability** and Redundancy. If the Primary node fails, an election occurs and a Secondary becomes Primary. It is NOT primarily for scaling writes.
+
+**17. How do you choose a good Shard Key?**
+*   **Answer:** A good shard key has **High Cardinality** (many unique values) and **Balanced Distribution**.
+*   **Gotcha:** Avoid "Monotonically Increasing" keys like `ObjectId` or `Timestamp` as a shard key. All new writes will hit a single shard (the "Hot Partition" problem), defeating the purpose of sharding.
+
+**18. Explain Write Concern (`w: 1` vs `w: "majority"`).**
+*   **Answer:** `w: 1` acknowledges the write once it hits the Primary. `w: "majority"` acknowledges only after the majority of nodes in the Replica Set have written the data. Majority is safer but slower.
+
+**19. What is Read Preference?**
+*   **Answer:** Determines where the client reads data from. `primary` is the default. `secondaryPreferred` allows reading from secondaries, which is useful for offloading heavy analytics from the primary.
+
+**20. What is a "Jumbo Chunk"?**
+*   **Answer:** In sharding, a chunk that grows too large to be split, usually due to a low-cardinality shard key (e.g., sharding by "Country" where one country has 90% of your users). This prevents MongoDB from balancing data across shards.
+***
 This guide covers the core concepts of MongoDB, the leading NoSQL database. Each section includes a code example using MongoDB Shell (mongosh) syntax and a two-paragraph explanation of the concept.
 
 ---
