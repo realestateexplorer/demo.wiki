@@ -37,6 +37,130 @@ Ask the AI to include this specific question:
 
 This is the most common "litmus test" question to see if a developer actually understands the Node.js Event Loop.
 ***
+This is how I interview candidates for Senior Node.js roles. I don’t just want to know if you can write an API; I want to know if you understand how the machine handles 10,000 concurrent requests without crashing.
+
+---
+
+### Special Deep Dive: The Hierarchy of Asynchrony
+**The Question:** Explain the difference between `process.nextTick()`, `setTimeout(0)`, and `setImmediate()`.
+
+*   **`process.nextTick()`**: It is **not** technically part of the Event Loop. It maintains its own queue that is processed *immediately after the current operation completes*, before the Event Loop continues to the next phase.
+*   **`setTimeout(0)`**: Runs in the **Timers** phase. It is technically `setTimeout(1ms)` because Node cannot set a 0ms timer.
+*   **`setImmediate()`**: Runs in the **Check** phase, specifically designed to execute scripts once the current Poll phase completes.
+
+**Execution Order Example:**
+```javascript
+console.log('1. Start');
+
+setTimeout(() => console.log('2. Timeout (Timer Phase)'), 0);
+setImmediate(() => console.log('3. Immediate (Check Phase)'));
+process.nextTick(() => console.log('4. nextTick (Microtask)'));
+Promise.resolve().then(() => console.log('5. Promise (Microtask)'));
+
+console.log('6. End');
+
+// Output: 1, 6, 4, 5, 2, 3 (usually)
+```
+**The Gotcha:** If you call `setTimeout(0)` and `setImmediate()` from the main module, the order is non-deterministic and depends on the process performance. However, if you call them inside an **I/O cycle** (e.g., inside an `fs.readFile` callback), `setImmediate` will **always** run first.
+
+---
+
+### Category 1: The Event Loop & Libuv
+
+**1. What is Libuv and why does Node.js need it?**
+*   **Answer:** Libuv is a multi-platform C library that provides the Event Loop and thread pool. Node uses it to handle non-blocking I/O (files, network, DNS). While V8 executes JS, Libuv handles the OS-level system calls.
+*   **Gotcha:** Candidates often think Node is "single-threaded." **Trap:** Only the JS execution is single-threaded. Libuv maintains a **Thread Pool** (usually 4 threads) for heavy tasks like file I/O and crypto.
+
+**2. How do you increase the Libuv thread pool size?**
+*   **Answer:** By setting the environment variable `UV_THREADPOOL_SIZE`.
+*   **Code:** `process.env.UV_THREADPOOL_SIZE = 8;` (Must be set before the thread pool is triggered).
+
+**3. What happens when the Event Loop is "blocked"?**
+*   **Answer:** If you run a heavy CPU task (like a huge `for` loop or `JSON.parse` on a 100MB string), the Event Loop cannot move to the next phase. This means no new requests can be accepted, and timers won't fire.
+*   **Gotcha:** Interviewers will ask how to fix this. **Answer:** Offload to a **Worker Thread** or break the task into chunks using `setImmediate()`.
+
+**4. Explain the "Poll" phase of the Event Loop.**
+*   **Answer:** This is where Node retrieves new I/O events. If there are no timers and no `setImmediate`, the loop will stay here and wait (block) for I/O.
+
+**5. How does `crypto.pbkdf2` behave compared to `fs.readFile`?**
+*   **Answer:** Both are offloaded to the Libuv thread pool. However, crypto is CPU-bound and file I/O is I/O-bound. This is used to test your knowledge of how the thread pool is utilized.
+
+---
+
+### Category 2: Asynchronous Patterns
+
+**6. What is the "Zalgo" problem in Node.js?**
+*   **Answer:** It refers to a function that is sometimes synchronous and sometimes asynchronous. This causes unpredictable code execution. Always ensure your functions are 100% async (e.g., using `process.nextTick`).
+*   **Gotcha:** Writing `if (cache) return data; else fetch(cb);` is a classic Zalgo trap.
+
+**7. How do you use `AbortController` in Node.js?**
+*   **Answer:** It is the modern way to cancel asynchronous operations like `fetch` or file reads.
+*   **Code:**
+    ```javascript
+    const controller = new AbortController();
+    const { signal } = controller;
+    fetch(url, { signal }).catch(e => console.log('Cancelled!'));
+    controller.abort();
+    ```
+
+**8. Explain `Promise.allSettled()` vs `Promise.all()`.**
+*   **Answer:** `all()` rejects immediately if one fails. `allSettled()` waits for all to finish (resolve or reject) and returns an array of results.
+*   **Gotcha:** Use `all()` for atomic operations; use `allSettled()` for bulk independent tasks (like sending 100 emails).
+
+**9. What is the "Hidden Class" optimization in V8?**
+*   **Answer:** V8 creates hidden classes internally for objects to optimize property access. If you add properties to objects in different orders, V8 creates different hidden classes, slowing down execution.
+*   **Gotcha:** Always initialize object properties in the constructor in a fixed order.
+
+**10. How do you handle "Unhandled Rejections" in production?**
+*   **Answer:** Listen to the `unhandledRejection` event on `process`.
+*   **Gotcha:** Don't just log it. You should log, then perform a **Graceful Shutdown** because the process state is now unpredictable.
+
+---
+
+### Category 3: Streams & Buffers
+
+**11. What is Backpressure?**
+*   **Answer:** It occurs when a **Readable** stream sends data faster than the **Writable** stream can process it. The Writable stream’s internal buffer fills up.
+*   **Code:** Check the return value of `stream.write(chunk)`. If `false`, stop writing until the `drain` event fires.
+
+**12. Why are Streams better than `fs.readFile` for large files?**
+*   **Answer:** `readFile` loads the *entire* file into memory (Buffer). Streams process data in small **chunks** (usually 64KB), allowing you to process a 10GB file using only 20MB of RAM.
+
+**13. What is a Transform Stream?**
+*   **Answer:** A Duplex stream that modifies the data as it passes through. Example: `zlib.createGzip()` for compressing data on the fly.
+
+**14. What is a Buffer in Node.js?**
+*   **Answer:** A chunk of memory allocated outside the V8 heap. It is used to handle raw binary data.
+*   **Gotcha:** `Buffer.alloc()` zeroes out the memory (safe), while `Buffer.allocUnsafe()` does not (fast but potentially contains old sensitive data).
+
+**15. How do you handle errors in a pipeline of streams?**
+*   **Answer:** Use `stream.pipeline()` instead of `.pipe()`. The latter doesn't automatically destroy all streams in the chain if one fails.
+*   **Code:** `pipeline(readStream, transform, writeStream, (err) => { ... });`
+
+---
+
+### Category 4: Node.js Internals (V8/C++ bindings)
+
+**16. What is the difference between Worker Threads and Cluster Module?**
+*   **Answer:** 
+    *   **Cluster**: Spins up multiple *instances* of the whole Node process (Shared ports, different memory). Best for scaling across CPU cores.
+    *   **Worker Threads**: Multiple threads within the *same* process (Shared memory). Best for heavy CPU calculations.
+
+**17. How does Node.js interact with C++?**
+*   **Answer:** Via **Node-API (N-API)**. This provides a stable interface for C++ Addons to interact with the JS engine without needing to rewrite them for every V8 update.
+
+**18. What is the "Heap" vs "Stack" in V8?**
+*   **Answer:** **Stack** stores static data (primitive values, pointers). **Heap** stores dynamic data (objects, strings, closures). 
+*   **Gotcha:** Memory leaks occur in the Heap when objects are no longer needed but are still referenced.
+
+**19. How does `require` work under the hood?**
+*   **Answer:** It reads the file, wraps it in a function wrapper `(function (exports, require, module...`, executes it, and **caches** the result.
+*   **Gotcha:** Subsequent `require` calls return the cached object. If you mutate a required module, it affects it everywhere in the app.
+
+**20. What is ESM vs. CommonJS (CJS)?**
+*   **Answer:** CJS uses `require()` (synchronous, runtime). ESM uses `import` (asynchronous, static analysis). Node v20+ is moving toward ESM by default.
+*   **Gotcha:** You cannot use `require` inside an ESM file (`.mjs`), but you can use `import()` (dynamic import) in CJS.
+***
 This guide covers the core concepts of Node.js, emphasizing its asynchronous nature and modern features as of 2025.
 
 ---
