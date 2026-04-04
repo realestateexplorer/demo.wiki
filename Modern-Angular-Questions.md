@@ -32,6 +32,182 @@ If you want to customize these prompts further, make sure you ask it to include 
 Add this line to any of the prompts above: 
 *"Please highlight common 'gotchas' or traps interviewers set for these questions and how to avoid them."*
 ***
+This is a comprehensive guide to modern Angular (v17+) interview preparation. As a Senior Interviewer, I look for not just the "what," but the "why" and the architectural implications of your choices.
+
+---
+
+### Phase 1: Core Concepts
+
+**1. What are Standalone Components, and why are they now the default?**
+*   **Answer:** Standalone components eliminate the need for `NgModules`. They make components self-contained by importing their dependencies directly into the `@Component` decorator. This reduces "boilerplate," simplifies the mental model, and enables better tree-shaking.
+*   **Code:**
+    ```typescript
+    @Component({
+      standalone: true,
+      selector: 'app-user',
+      imports: [CommonModule, MyButtonComponent],
+      template: `...`
+    })
+    export class UserComponent {}
+    ```
+*   **Gotcha:** Interviewers may ask if `NgModules` are deprecated. **Trap:** They are NOT deprecated; they are still supported for legacy apps, but Standalone is the recommended path moving forward.
+
+**2. Explain Angular Signals and how they differ from RxJS.**
+*   **Answer:** Signals are a reactive primitive for fine-grained reactivity. Unlike RxJS (which is for asynchronous data streams), Signals are for synchronous state. They allow Angular to know exactly which part of the UI needs to update without re-checking the entire component tree.
+*   **Code:**
+    ```typescript
+    count = signal(0);
+    doubleCount = computed(() => this.count() * 2);
+    
+    increment() { this.count.update(c => c + 1); }
+    ```
+*   **Gotcha:** Thinking Signals replace RxJS. **Trap:** Signals handle local state/UI; RxJS handles events and data fetching. Use them together.
+
+**3. What is the new Control Flow syntax (@if, @for)?**
+*   **Answer:** Introduced in v17, it replaces structural directives (`*ngIf`, `*ngFor`). It is more performant, has better type checking, and doesn't require imports in standalone components.
+*   **Code:**
+    ```html
+    @if (isLoggedIn) { <p>Welcome!</p> } 
+    @else { <p>Login</p> }
+
+    @for (item of items; track item.id) { <li>{{ item.name }}</li> }
+    ```
+*   **Gotcha:** Forgetting the `track` property in `@for`. **Trap:** In the new syntax, `track` is **mandatory** to ensure high performance during list rendering.
+
+**4. Explain the `inject()` function vs. Constructor Injection.**
+*   **Answer:** `inject()` allows you to inject dependencies outside the constructor (e.g., in field initializers or functions). It provides better type safety and is more readable in functional guards/interceptors.
+*   **Code:**
+    ```typescript
+    // Modern way
+    private userService = inject(UserService);
+    ```
+*   **Gotcha:** Trying to use `inject()` inside a nested function or after the component is initialized. **Trap:** `inject()` must be called during the "injection context" (construction phase).
+
+**5. How do you pass data between components in Modern Angular?**
+*   **Answer:** 
+    1.  `Input` (Signal-based inputs: `input()`).
+    2.  `Output` (`output()`).
+    3.  Services (for non-parent-child communication).
+*   **Code:**
+    ```typescript
+    // Parent to Child (Signal Input)
+    userName = input.required<string>(); 
+    // Child to Parent
+    onAction = output<string>(); 
+    ```
+
+---
+
+### Phase 2: RxJS & State Management
+
+**6. Difference between `Observable` and `Signal`.**
+*   **Answer:** Observables are "push-based" and handle streams over time (async). Signals are "pull-based" and always have a current value (sync).
+*   **Gotcha:** Trying to use `async` pipe with a Signal. **Trap:** Signals are called as functions `mySignal()` in the template; they don't need the `async` pipe.
+
+**7. Explain `switchMap`, `mergeMap`, and `concatMap`.**
+*   **Answer:** 
+    *   `switchMap`: Cancels the previous inner observable (best for search).
+    *   `mergeMap`: Runs all observables concurrently.
+    *   `concatMap`: Runs them in sequence (queuing).
+*   **Gotcha:** Using `switchMap` for "Save" operations. **Trap:** If the user clicks "Save" twice quickly, the first request might be cancelled before the DB updates. Use `concatMap` or `exhaustMap` for writes.
+
+**8. How do you handle unsubscription in modern Angular?**
+*   **Answer:** Use the `async` pipe in templates where possible. For logic in classes, use `takeUntilDestroyed()` (v16+).
+*   **Code:**
+    ```typescript
+    constructor() {
+      this.data$.pipe(takeUntilDestroyed()).subscribe(...);
+    }
+    ```
+*   **Gotcha:** Calling `takeUntilDestroyed()` outside the constructor without passing a `DestroyRef`.
+
+**9. What is the difference between `Subject` and `BehaviorSubject`?**
+*   **Answer:** A `Subject` does not have an initial value and only emits to future subscribers. A `BehaviorSubject` requires an initial value and emits the *last* emitted value to new subscribers immediately.
+*   **Gotcha:** Failing to "complete" a Subject. **Trap:** This can lead to memory leaks if the subscription isn't managed.
+
+**10. How would you implement a simple Global State using Signals?**
+*   **Answer:** Create a service with a private `signal` and a public `computed` signal to expose read-only state.
+*   **Code:**
+    ```typescript
+    @Injectable({ providedIn: 'root' })
+    export class StoreService {
+      private _state = signal({ user: 'Guest' });
+      state = this._state.asReadonly(); // Prevent direct mutation
+    }
+    ```
+
+---
+
+### Phase 3: Performance Optimization
+
+**11. What is `ChangeDetectionStrategy.OnPush`?**
+*   **Answer:** It tells Angular to only check the component for changes if its `@Input` references change or an event originates from the component. This prevents unnecessary dirty-checking of the component tree.
+*   **Gotcha:** Mutating an object property. **Trap:** If you change `user.name = 'Bob'`, `OnPush` won't detect it because the object *reference* is the same. You must provide a new object `{...user, name: 'Bob'}`.
+
+**12. Explain Deferrable Views (`@defer`).**
+*   **Answer:** v17's flagship feature. It allows you to declaratively lazy-load components/dependencies based on triggers (e.g., when a component enters the viewport).
+*   **Code:**
+    ```html
+    @defer (on viewport) {
+      <app-heavy-chart />
+    } @placeholder {
+      <p>Loading chart...</p>
+    }
+    ```
+*   **Gotcha:** Assuming `@defer` works on standard HTML tags. **Trap:** It only works for Standalone Components.
+
+**13. What is the role of `Zone.js` and how is it changing?**
+*   **Answer:** `Zone.js` monkeys-patches browser APIs to notify Angular when to run change detection. In v18, Angular introduced "Zoneless" support using Signals, leading to better performance and smaller bundles.
+*   **Gotcha:** If asked how to improve performance in a heavy app, mention "experimentalZoneless" as the future direction.
+
+**14. How do you optimize large lists in Angular?**
+*   **Answer:** 
+    1. Use `@for` with a `track` function.
+    2. Use Virtual Scrolling (CDK).
+    3. Use `OnPush` detection strategy.
+
+**15. What are Pure Pipes?**
+*   **Answer:** A pipe is pure by default. Angular only executes it when the input arguments change. Impure pipes run on every change detection cycle (very expensive).
+*   **Gotcha:** Putting a heavy calculation inside a method call in a template (e.g., `{{ calculateTax(price) }}`). **Trap:** This runs on every mouse move or click. Move it to a Pure Pipe.
+
+---
+
+### Phase 4: Testing & Advanced Logic
+
+**16. How do you test a component that uses Signals?**
+*   **Answer:** You test it similarly to standard components, but you use the `.set()` or `.update()` methods on the signal and call `fixture.detectChanges()`.
+*   **Code:**
+    ```typescript
+    it('should update the UI', () => {
+      component.count.set(5);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('5');
+    });
+    ```
+
+**17. What are Functional Guards and Interceptors?**
+*   **Answer:** In modern Angular, Guards and Interceptors are now functions rather than classes. This makes them easier to write, compose, and test.
+*   **Code:**
+    ```typescript
+    export const authGuard: CanActivateFn = (route, state) => {
+      return inject(AuthService).isLoggedIn() ? true : inject(Router).parseUrl('/login');
+    };
+    ```
+
+**18. What is the difference between `provideHttpClient` and `HttpClientModule`?**
+*   **Answer:** `provideHttpClient` is the modern functional way to configure the HTTP client in `app.config.ts`, allowing for easy addition of features like `withInterceptors`.
+*   **Gotcha:** Mixing the two in the same app can cause confusion. Stick to `provideHttpClient` for standalone apps.
+
+**19. How do you handle errors globally in Angular?**
+*   **Answer:** Implement the `ErrorHandler` class or use a functional HTTP Interceptor to catch status codes like 401 or 500.
+*   **Gotcha:** Forgetting to re-throw the error in an interceptor. **Trap:** If you don't return `throwError`, the calling service might think the request succeeded with an empty body.
+
+**20. What is the "Smart vs. Dumb" (Container vs. Presentational) component pattern?**
+*   **Answer:** 
+    *   **Smart:** Handles data fetching, state management, and business logic.
+    *   **Dumb:** Receives data via `@Input`, emits events via `@Output`, and is purely for UI.
+*   **Gotcha:** Making every component "Smart" makes the app hard to test and maintain. Always aim to make the majority of your components "Dumb."
+***
 Angular has evolved significantly recently. This guide covers fundamental and modern (Angular 17/18+) concepts using **Standalone Components**, the new **Control Flow**, and **Signals**.
 
 ---
