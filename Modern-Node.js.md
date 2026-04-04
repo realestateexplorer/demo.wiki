@@ -1,3 +1,42 @@
+suggest a prompt for getting common interview questions and answers for Node.js
+***
+To get the best Node.js interview preparation, your prompt needs to focus on **Event Loop internals**, **Asynchronous patterns**, and **Performance/Scaling**. Unlike frontend frameworks, Node.js interviews often dive deep into the **OS level** and **V8 engine**.
+
+Here are three prompt options depending on the depth you need:
+
+### Option 1: The "Deep Architecture" Focus (Best for Core Understanding)
+This prompt focuses on how Node.js actually works under the hood.
+
+> "Act as a Senior Backend Engineer and Technical Interviewer. Provide 20 common Node.js interview questions ranging from intermediate to advanced. Structure them into these categories: **The Event Loop & Libuv, Asynchronous Patterns (Promises/Async-Await), Streams & Buffers, and Node.js Internals (V8/C++ bindings).** For each, provide a high-quality answer, a code snippet illustrating the concept, and a 'gotcha' that interviewers use to catch candidates who only have surface-level knowledge."
+
+### Option 2: The "Production & Scalability" Focus (Best for Senior/Lead roles)
+This prompt targets high-traffic system design and performance tuning.
+
+> "I am interviewing for a Senior Node.js Developer role focused on high-scale backend systems. Provide 15 advanced questions and answers focusing on: **Worker Threads vs. Clustering, Memory Leak detection and Garbage Collection, Error Handling in production (Uncaught Exceptions), Security (OWASP Top 10 for Node), and Microservices communication.** Include code snippets for complex patterns like 'Backpressure in Streams' or 'Graceful Shutdowns.' Highlight common traps regarding Node's single-threaded nature."
+
+### Option 3: The "Modern Node.js (v20/22)" Focus (Best for staying current)
+Node has changed significantly recently. This prompt ensures you aren't studying outdated "callback hell" questions.
+
+> "Act as a Technical Interviewer focusing on Modern Node.js (v20+). Provide 12 questions and answers regarding recent features and best practices: **Built-in Test Runner, Native .env support, ESM vs CommonJS (CJS) interoperability, AbortController for signal handling, and Fetch API in Node.** Explain why these features were added and how they replace older community packages. Include 'gotchas' about migrating legacy apps to ESM."
+
+---
+
+### Key "Node.js" Topics you should ensure the AI covers:
+If you want to customize your own prompt, make sure these "Big Three" topics are included:
+
+1.  **The Event Loop Phases:** It’s not just "one loop." Interviewers love asking about `timers`, `poll`, `check`, and `microtasks` (process.nextTick vs Promise).
+2.  **Streams and Backpressure:** How to handle 10GB files on a server with only 512MB of RAM.
+3.  **Error Handling:** The difference between **Operational Errors** (API down) and **Programmer Errors** (undefined variables) and how to handle `unhandledRejection`.
+4.  **Buffer & TypedArrays:** How Node handles binary data (images, video, TCP streams).
+5.  **EventEmitters:** The foundation of most Node core modules.
+6.  **CJS vs ESM:** The messy reality of `require()` vs `import` and why you can't use `require` in an ESM file.
+
+### Pro-Tip for Node Interviews:
+Ask the AI to include this specific question: 
+*"Explain the difference between `setImmediate()`, `setTimeout(0)`, and `process.nextTick()`. Draw a diagram or provide a execution order example."* 
+
+This is the most common "litmus test" question to see if a developer actually understands the Node.js Event Loop.
+***
 This guide covers the core concepts of Node.js, emphasizing its asynchronous nature and modern features as of 2025.
 
 ---
