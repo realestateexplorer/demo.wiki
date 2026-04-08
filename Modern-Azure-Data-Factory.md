@@ -173,3 +173,122 @@ As a Senior Azure Data Engineer, I have interviewed many candidates for data rol
 *   **Answer:** Use the "Databricks Notebook" activity. ADF handles the orchestration (triggering the notebook) and passes parameters, while Databricks handles the heavy transformation.
 *   **Pro-Tip:** Mention that ADF can also spin up "Job Clusters" in Databricks automatically to save costs.
 ***
+explain how to program Azure Data Factory in .Net Core
+***
+Programming Azure Data Factory (ADF) using **.NET Core** is common for scenarios where you need to automate pipeline creation, generate "Data Factory as Code," or trigger pipelines from a custom application.
+
+To do this, you use the **Azure SDK for .NET**. Specifically, the modern library is `Azure.ResourceManager.DataFactory`.
+
+---
+
+### 1. Prerequisites
+Before writing code, you need:
+1.  **An Azure Service Principal:** ADF requires an Identity to authenticate. Create a Service Principal in Microsoft Entra ID (formerly Azure AD) and give it the **Data Factory Contributor** role.
+2.  **NuGet Packages:** Install these in your .NET Core project:
+    ```bash
+    dotnet add package Azure.Identity
+    dotnet add package Azure.ResourceManager.DataFactory
+    ```
+
+---
+
+### 2. Authentication & Client Setup
+You use `DefaultAzureCredential`, which is the most secure and flexible way to authenticate. It works with environment variables in local dev and Managed Identity in production.
+
+```csharp
+using Azure.Identity;
+using Azure.ResourceManager;
+using Azure.ResourceManager.DataFactory;
+using Azure.ResourceManager.Resources;
+
+// 1. Initialize the ARM Client
+ArmClient client = new ArmClient(new DefaultAzureCredential());
+
+// 2. Get the Resource Group where the ADF will live
+SubscriptionResource subscription = await client.GetDefaultSubscriptionAsync();
+ResourceGroupResource resourceGroup = await subscription.GetResourceGroups().GetAsync("MyResourceGroup");
+```
+
+---
+
+### 3. Create or Get a Data Factory
+You cannot build pipelines until you have a Data Factory container.
+
+```csharp
+string adfName = "MyProgrammaticFactory";
+DataFactoryData adfData = new DataFactoryData(AzureLocation.EastUS);
+
+var lro = await resourceGroup.GetDataFactories().CreateOrUpdateAsync(WaitUntil.Completed, adfName, adfData);
+DataFactoryResource dataFactory = lro.Value;
+```
+
+---
+
+### 4. Create a Linked Service (The Connection)
+In code, Linked Services are defined using `DataFactoryLinkedServiceProperties`. You often pass the connection details as `BinaryData` (JSON format).
+
+```csharp
+using Azure.ResourceManager.DataFactory.Models;
+
+string storageConnectionString = "DefaultEndpointsProtocol=https;AccountName=...;";
+
+var linkedServiceData = new DataFactoryLinkedServiceResourceData(new AzureBlobStorageLinkedService()
+{
+    ConnectionString = BinaryData.FromString($"\"{storageConnectionString}\"")
+});
+
+await dataFactory.GetDataFactoryLinkedServices().CreateOrUpdateAsync(WaitUntil.Completed, "MyStorageLinkedService", linkedServiceData);
+```
+
+---
+
+### 5. Create a Pipeline with a Copy Activity
+This is where you define the logic. You create an activity (like `CopyActivity`) and wrap it in a pipeline.
+
+```csharp
+// Define the Copy Activity
+var copyActivity = new CopyActivity("MyCopyActivity", 
+    new AzureBlobSource(), 
+    new AzureBlobSink())
+{
+    Inputs = { new DatasetReference(DatasetReferenceType.DatasetReference, "SourceDataset") },
+    Outputs = { new DatasetReference(DatasetReferenceType.DatasetReference, "SinkDataset") }
+};
+
+// Define the Pipeline
+var pipelineData = new DataFactoryPipelineData();
+pipelineData.Activities.Add(copyActivity);
+
+await dataFactory.GetDataFactoryPipelines().CreateOrUpdateAsync(WaitUntil.Completed, "MyFirstPipeline", pipelineData);
+```
+
+---
+
+### 6. Triggering a Pipeline Run
+Once the pipeline is deployed, you can trigger it programmatically and monitor the run.
+
+```csharp
+DataFactoryPipelineResource pipeline = await dataFactory.GetDataFactoryPipelineAsync("MyFirstPipeline");
+
+// Trigger the run
+PipelineRunResult runResult = await pipeline.CreateRunAsync();
+Console.WriteLine($"Pipeline Run ID: {runResult.RunId}");
+```
+
+---
+
+### When to use .NET Core vs. the ADF UI?
+
+| Use Case | Method | Why? |
+| :--- | :--- | :--- |
+| **Standard ETL** | ADF UI / Studio | Visual, easy to debug, built-in monitoring. |
+| **Dynamic Table Migration** | .NET Core | If you have 500 tables and need to generate 500 specific pipelines based on a database config. |
+| **SaaS Applications** | .NET Core | If your app allows customers to "import data," you can spin up ADF resources on the fly for them. |
+| **CI/CD Customization** | .NET Core | To run custom validation or "Search and Replace" on ARM templates during deployment. |
+
+### Senior Engineer "Pro-Tips" for .NET ADF Coding:
+1.  **Use `BinaryData` for Secrets:** When dealing with connection strings or keys, always prefer `BinaryData.FromString()` or reference Azure Key Vault secrets rather than hard-coding strings in your C# logic.
+2.  **Idempotency:** Always use `CreateOrUpdateAsync`. This ensures that if the resource exists, it updates it; if not, it creates it. This makes your deployment scripts "run-safe."
+3.  **Async All The Way:** ADF operations are "Long Running Operations" (LROs). Always use `await` with `WaitUntil.Completed` to ensure your code doesn't proceed before the cloud resource is actually ready.
+4.  **Clean Up:** If you are using .NET to create "Temporary" integration pipelines for a specific job, remember to include a `DeleteAsync()` call in your `finally` block to save costs.
+***
