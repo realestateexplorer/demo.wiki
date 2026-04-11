@@ -1,0 +1,1 @@
+(Claude Mythos is mostly ‘marketing hype’ | Bruce Schneier)[https://www.youtube.com/watch?v=PsKVSHjres4]
