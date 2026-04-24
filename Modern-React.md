@@ -553,3 +553,42 @@ function App() {
 ### Summary
 If you are building **Internal Tools**, **Dashboards**, **Office Add-ins**, or **Teams Apps**, Fluent UI is the best choice. If you are building a highly creative, consumer-facing landing page, you might find it too restrictive.
 ***
+Here are the answers to the **Performance & Redux** round. These are designed to reflect the technical depth expected in a senior or mid-level React interview.
+
+---
+
+### 1. `useMemo` vs `useCallback`
+*   **The Difference:** `useMemo` returns a memoized **value** (the result of a function), while `useCallback` returns a memoized **function definition** itself.
+*   **Why it’s critical:** In React, functions are objects. Every time a component re-renders, any function defined inside it is "re-created" (given a new memory address). 
+*   **The `React.memo` link:** If you pass a function as a prop to a child component wrapped in `React.memo`, the child will see a "new" prop every time the parent renders, causing the child to re-render and defeating the purpose of `React.memo`. `useCallback` ensures the function reference stays the same unless dependencies change.
+
+### 2. The `useSelector` Re-render Trigger
+*   **The Mechanism:** `useSelector` performs a **strict reference equality check (`===`)** between the previous value returned by the selector and the current value.
+*   **The Object Literal Pitfall:** If your selector returns a new object like `return { name: state.name }`, the reference is **new every time** the selector runs (which is after every dispatched action). 
+*   **The Result:** Your component will re-render on **every single state change** in the entire Redux store, even if `state.name` didn't change. 
+*   **Fix:** Either call `useSelector` multiple times for primitive values or use a shallow equality checker (like `shallowEqual` from `react-redux`) as the second argument.
+
+### 3. Redux Toolkit (RTK) & Mutability
+*   **The Secret:** RTK uses a library called **Immer** under the hood. 
+*   **How it works:** When you write "mutative" code inside `createSlice` (like `state.items.push(newItem)`), Immer wraps the state in a **Proxy**. It tracks which parts of the state you tried to change and then produces a brand-new, immutable state object based on those changes. 
+*   **Benefit:** It allows developers to write much cleaner, more readable code while maintaining the "Purity" and "Immutability" required by Redux.
+
+### 4. Reconciliation & `React.memo` (Shallow Comparison)
+*   **The Problem:** Because `React.memo` only does a shallow comparison, it only checks if `prevProps.settings === nextProps.settings`. If the parent component defines `const settings = { theme: 'dark' }` inside its body, that object gets a new reference on every render.
+*   **The Solutions:**
+    1.  **Memoize the prop:** Wrap the object in `useMemo` in the parent component so the reference stays the same.
+    2.  **Custom Comparison:** Pass a second argument to `React.memo`: 
+        `React.memo(MyComponent, (prev, next) => prev.settings.theme === next.settings.theme)`.
+    3.  **Move the object:** If the object is static, move it **outside** the component function entirely.
+
+### 5. Thunks vs. Reducers
+*   **Why Reducers must be Pure:** Reducers are responsible for the "predictability" of Redux. If a reducer had side effects (like calling `fetch` or `Math.random()`), you could never reliably "Time Travel" debug or predict what the state will be based on an action.
+*   **Logic Placement:** 
+    *   **Reducers:** Should only contain logic for calculating the **next state** based on the current state and an action.
+    *   **Thunks (Middleware):** This is where side effects live. Thunks handle the "process" (API calls, logging, logic with delays), and then `dispatch` a plain action once the data is ready for the reducer to handle.
+
+---
+
+**How did you do?** 
+If you’re ready, we can do **Round 3: Advanced Patterns** (Custom Hooks, Render Props, and Compound Components) or a **Live Coding Challenge** where I give you a bug to fix.
+***
